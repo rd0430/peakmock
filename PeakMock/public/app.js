@@ -1,7 +1,8 @@
+// ==================== STATE MANAGEMENT ====================
 const state = {
   token: localStorage.getItem('peakmock_token') || null,
   user: null,
-  theme: localStorage.getItem('peakmock_theme') || 'light',
+  theme: localStorage.getItem('peakmock_theme') || 'dark',
   authMode: 'login',
   tests: [],
   history: [],
@@ -10,15 +11,20 @@ const state = {
   timerElapsed: 0
 };
 
+// ==================== API HELPER ====================
 async function apiFetch(url, options = {}) {
   const headers = options.headers || {};
-  if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+  if (state.token) {
+    headers['Authorization'] = `Bearer ${state.token}`;
+  }
   if (!(options.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
   const res = await fetch(url, { ...options, headers });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Server xatoligi (${res.status})`);
+  if (!res.ok) {
+    throw new Error(data.error || `Server xatoligi (${res.status})`);
+  }
   return data;
 }
 
@@ -31,37 +37,10 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function extractOptCode(opt) {
-  const s = String(opt || '').trim();
-  if (/^(TRUE|FALSE|NOT GIVEN|YES|NO)$/i.test(s)) return s.toUpperCase();
-  const m = s.match(/^([A-Ha-h]|[ivxIVX]{1,4})(?:[.):]\s+|\s+)/);
-  if (m) return m[1].trim();
-  if (s.includes('.')) return s.split('.')[0].trim();
-  return s;
-}
-
-function getQuestionMaxSelect(q) {
-  if (q.maxSelect && Number(q.maxSelect) > 1) return Number(q.maxSelect);
-  if (Array.isArray(q.answer) && q.answer.length > 1) return q.answer.length;
-
-  const ansStr = String(q.answer || '').trim();
-  if (/^[A-Ha-h](\s*[,/&]\s*|\s+and\s+)[A-Ha-h]$/i.test(ansStr)) {
-    return ansStr.split(/\s*[,/&]\s*|\s+and\s+/i).length;
-  }
-
-  const promptText = String(q.prompt || q.question || '');
-  const hasManyOpts = Array.isArray(q.options) && q.options.length >= 4;
-  if (hasManyOpts) {
-    if (/\b(TWO|2)\b/i.test(promptText)) return 2;
-    if (/\b(THREE|3)\b/i.test(promptText)) return 3;
-    if (/\b(FOUR|4)\b/i.test(promptText)) return 4;
-  }
-  return 1;
-}
-
 function formatDate(isoStr) {
   if (!isoStr) return '-';
-  return new Date(isoStr).toLocaleString('uz-UZ', {
+  const d = new Date(isoStr);
+  return d.toLocaleString('uz-UZ', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -72,7 +51,9 @@ function formatDate(isoStr) {
 
 function formatClock(sec) {
   const s = Math.max(0, Math.floor(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
 function clearActiveTimer() {
@@ -80,29 +61,37 @@ function clearActiveTimer() {
     clearInterval(state.activeTimer);
     state.activeTimer = null;
   }
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
-  if (window._stopSpeakingRecord) {
-    try { window._stopSpeakingRecord(true); } catch (e) {}
+  if (window.speechSynthesis) {
+    window.speechSynthesis.cancel();
   }
 }
 
+// ==================== THEME (KUN / TUN) ====================
 function applyTheme(theme) {
   state.theme = theme;
   localStorage.setItem('peakmock_theme', theme);
   document.documentElement.setAttribute('data-theme', theme);
   const icon = document.getElementById('themeIcon');
   const label = document.getElementById('themeLabel');
-  if (icon) icon.textContent = theme === 'dark' ? '☀️' : '🌙';
-  if (label) label.textContent = theme === 'dark' ? 'Kun rejimi' : 'Tun rejimi';
+  if (theme === 'dark') {
+    icon.textContent = '☀️';
+    label.textContent = 'Kun rejimi';
+  } else {
+    icon.textContent = '🌙';
+    label.textContent = 'Tun rejimi';
+  }
 }
 
 document.getElementById('themeToggleBtn').addEventListener('click', () => {
   applyTheme(state.theme === 'light' ? 'dark' : 'light');
 });
 
+// ==================== MODAL HELPERS ====================
 function openModal(html) {
-  document.getElementById('genericModalContent').innerHTML = html;
-  document.getElementById('genericModal').classList.remove('hidden');
+  const modal = document.getElementById('genericModal');
+  const content = document.getElementById('genericModalContent');
+  content.innerHTML = html;
+  modal.classList.remove('hidden');
 }
 
 function closeModal() {
@@ -113,82 +102,7 @@ document.getElementById('genericModal').addEventListener('click', (e) => {
   if (e.target.id === 'genericModal') closeModal();
 });
 
-document.addEventListener('click', () => {
-  const dd = document.getElementById('ieltsPartDropdown');
-  if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
-});
-
-// ==================== IMTIHON PAYTIDA MENYULARNI YASHIRISH VA TO'LIQ EKRAN ====================
-function enterExamMode() {
-  const topbar = document.querySelector('.topbar');
-  if (topbar) topbar.style.display = 'none';
-
-  document.querySelectorAll('.fixed-sidebar').forEach(sb => sb.style.display = 'none');
-
-  document.querySelectorAll('.workspace-layout').forEach(wl => {
-    wl.style.marginTop = '0';
-    wl.style.paddingTop = '0';
-    wl.style.minHeight = '100vh';
-    wl.style.display = 'block';
-  });
-
-  document.querySelectorAll('.workspace-main').forEach(wm => {
-    wm.style.marginLeft = '0';
-    wm.style.marginTop = '0';
-    wm.style.maxWidth = '100%';
-    wm.style.width = '100%';
-    wm.style.minHeight = '100vh';
-    wm.style.padding = '10px 14px';
-  });
-
-  if (!document.getElementById('examFullscreenStyle')) {
-    const st = document.createElement('style');
-    st.id = 'examFullscreenStyle';
-   st.textContent = `
-      body { padding-top: 0 !important; margin-top: 0 !important; }
-      .timer-banner { margin-top: 0 !important; margin-bottom: 10px !important; }
-      @media (min-width: 901px) {
-        .split-exam-grid { height: calc(100vh - 78px) !important; min-height: 500px; }
-        .passage-box, .questions-box { height: 100% !important; max-height: none !important; overflow-y: auto !important; }
-        .bluebook-shell { height: calc(100vh - 20px) !important; }
-      }
-      @media (max-width: 900px) {
-        .split-exam-grid { height: auto !important; }
-        .passage-box { max-height: 45vh !important; overflow-y: auto !important; }
-        .questions-box { max-height: none !important; }
-      }
-    `;
-    document.head.appendChild(st);
-  }
-}
-
-function exitExamMode() {
-  const topbar = document.querySelector('.topbar');
-  if (topbar) topbar.style.display = '';
-
-  document.querySelectorAll('.fixed-sidebar').forEach(sb => sb.style.display = '');
-
-  document.querySelectorAll('.workspace-layout').forEach(wl => {
-    wl.style.marginTop = '';
-    wl.style.paddingTop = '';
-    wl.style.minHeight = '';
-    wl.style.display = '';
-  });
-
-  document.querySelectorAll('.workspace-main').forEach(wm => {
-    wm.style.marginLeft = '';
-    wm.style.marginTop = '';
-    wm.style.maxWidth = '';
-    wm.style.width = '';
-    wm.style.minHeight = '';
-    wm.style.padding = '';
-  });
-
-  const st = document.getElementById('examFullscreenStyle');
-  if (st) st.remove();
-}
-
-// ==================== AUTH ====================
+// ==================== AUTHENTICATION ====================
 document.getElementById('tabLoginBtn').addEventListener('click', () => {
   state.authMode = 'login';
   document.getElementById('tabLoginBtn').classList.add('active');
@@ -203,87 +117,75 @@ document.getElementById('tabRegisterBtn').addEventListener('click', () => {
   document.getElementById('tabRegisterBtn').classList.add('active');
   document.getElementById('tabLoginBtn').classList.remove('active');
   document.getElementById('regNameGroup').classList.remove('hidden');
-  document.getElementById('authSubmitBtn').textContent = 'Ro‘yxatdan o‘tish';
+  document.getElementById('authSubmitBtn').textContent = 'Hisob yaratish';
   document.getElementById('authErrorBox').classList.add('hidden');
 });
 
 document.getElementById('authForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const errBox = document.getElementById('authErrorBox');
-  const submitBtn = document.getElementById('authSubmitBtn');
   errBox.classList.add('hidden');
-
-  const origText = submitBtn.textContent;
-  submitBtn.disabled = true;
-  submitBtn.textContent = 'Kuting...';
+  const email = document.getElementById('authEmailInput').value.trim();
+  const password = document.getElementById('authPasswordInput').value;
+  const name = document.getElementById('authNameInput').value.trim();
 
   try {
     const endpoint = state.authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-    const payload = state.authMode === 'register' ? {
-      name: document.getElementById('authNameInput').value.trim(),
-      email: document.getElementById('authEmailInput').value.trim(),
-      password: document.getElementById('authPasswordInput').value
-    } : {
-      email: document.getElementById('authEmailInput').value.trim(),
-      password: document.getElementById('authPasswordInput').value
-    };
-    const data = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(payload) });
+    const payload = state.authMode === 'register' ? { name, email, password } : { email, password };
+    const data = await apiFetch(endpoint, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
     handleLoginSuccess(data.token, data.user);
   } catch (err) {
     errBox.textContent = err.message;
     errBox.classList.remove('hidden');
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = origText;
   }
 });
 
-// Google Client ID
-const GOOGLE_CLIENT_ID = '827268717463-6v6hc1tmug9ld5jq07auog7m344qva91.apps.googleusercontent.com';
+function promptOAuthModal(provider) {
+  const title = provider === 'google' ? 'Google hisobi orqali kirish' : 'iCloud (Apple ID) orqali kirish';
+  const placeholder = provider === 'google' ? 'rozimatovdoniyor4@gmail.com' : 'name@icloud.com';
+  openModal(`
+    <h3 style="font-size: 1.25rem; font-weight: 800; margin-bottom: 8px;">${title}</h3>
+    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 16px;">
+      Davom etish uchun ${provider === 'google' ? 'Gmail' : 'iCloud'} manzilingizni tasdiqlang:
+    </p>
+    <form id="oauthConfirmForm">
+      <div class="form-group">
+        <label class="form-label">Ism-familiya</label>
+        <input type="text" class="input" id="oauthNameField" placeholder="Ism-familiyangizni kiriting" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">${provider === 'google' ? 'Google Email' : 'Apple / iCloud Email'}</label>
+        <input type="email" class="input" id="oauthEmailField" placeholder="${placeholder}" required />
+      </div>
+      <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">Bekor qilish</button>
+        <button type="submit" class="btn btn-primary">Tasdiqlash va Kirish</button>
+      </div>
+    </form>
+  `);
 
-document.getElementById('googleSsoBtn').addEventListener('click', () => {
-  if (!window.google) {
-    alert('Google sign-in kutubxonasi yuklanmadi. Internet aloqasini tekshiring.');
-    return;
-  }
-
-  google.accounts.id.initialize({
-    client_id: GOOGLE_CLIENT_ID,
-    callback: async (response) => {
-      try {
-        const base64Url = response.credential.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => {
-          return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-        }).join(''));
-        
-        const googleUser = JSON.parse(jsonPayload);
-
-        const data = await apiFetch('/api/auth/google', {
-          method: 'POST',
-          body: JSON.stringify({
-            email: googleUser.email,
-            name: googleUser.name,
-            googleId: googleUser.sub
-          })
-        });
-
-        handleLoginSuccess(data.token, data.user);
-      } catch (err) {
-        alert('Google orqali kirish xatoligi: ' + err.message);
-      }
+  document.getElementById('oauthConfirmForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('oauthEmailField').value.trim();
+    const name = document.getElementById('oauthNameField').value.trim();
+    try {
+      const data = await apiFetch('/api/auth/oauth', {
+        method: 'POST',
+        body: JSON.stringify({ provider, email, name })
+      });
+      closeModal();
+      handleLoginSuccess(data.token, data.user);
+    } catch (err) {
+      alert(err.message);
     }
   });
+}
 
-  google.accounts.id.prompt((notification) => {
-    if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-      google.accounts.id.renderButton(
-        document.getElementById('googleSsoBtn'),
-        { theme: 'outline', size: 'large', width: '100%' }
-      );
-    }
-  });
-});
+document.getElementById('googleSsoBtn').addEventListener('click', () => promptOAuthModal('google'));
+document.getElementById('appleSsoBtn').addEventListener('click', () => promptOAuthModal('apple'));
 
 async function handleLoginSuccess(token, user) {
   state.token = token;
@@ -296,7 +198,6 @@ async function handleLoginSuccess(token, user) {
 
 document.getElementById('logoutBtn').addEventListener('click', () => {
   clearActiveTimer();
-  exitExamMode();
   state.token = null;
   state.user = null;
   localStorage.removeItem('peakmock_token');
@@ -312,21 +213,30 @@ function updateShellForUser() {
   document.getElementById('mainNav').classList.remove('hidden');
   document.getElementById('logoutBtn').classList.remove('hidden');
   document.getElementById('hubWelcomeTitle').textContent = `Xush kelibsiz, ${state.user.name}!`;
-  if (state.user.isAdmin || state.user.email.toLowerCase() === 'rozimatovdoniyor4@gmail.com') {
-    document.getElementById('adminNavBtn').classList.remove('hidden');
+
+  // Strictly show Admin Studio ONLY for rozimatovdoniyor4@gmail.com
+  const adminBtn = document.getElementById('adminNavBtn');
+  if (state.user.isAdmin === true || state.user.email.toLowerCase() === 'rozimatovdoniyor4@gmail.com') {
+    adminBtn.classList.remove('hidden');
   } else {
-    document.getElementById('adminNavBtn').classList.add('hidden');
+    adminBtn.classList.add('hidden');
   }
 }
 
 async function refreshAllData() {
   try {
-    const [testsRes, histRes] = await Promise.all([apiFetch('/api/tests'), apiFetch('/api/history')]);
+    const [testsRes, histRes] = await Promise.all([
+      apiFetch('/api/tests'),
+      apiFetch('/api/history')
+    ]);
     state.tests = testsRes.tests || [];
     state.history = histRes.history || [];
-  } catch (e) {}
+  } catch (err) {
+    console.error('Data sync error:', err);
+  }
 }
 
+// ==================== NAVIGATION ====================
 function hideAllViews() {
   ['authView', 'hubView', 'ieltsView', 'satView', 'profileView', 'adminView'].forEach((id) => {
     document.getElementById(id).classList.add('hidden');
@@ -339,10 +249,16 @@ function navigateTo(route) {
     document.getElementById('authView').classList.remove('hidden');
     return;
   }
+  if (route === 'admin' && !state.user.isAdmin) {
+    route = 'hub';
+  }
+
   clearActiveTimer();
-  exitExamMode();
   hideAllViews();
-  document.querySelectorAll('.nav-btn').forEach((btn) => btn.classList.toggle('active', btn.dataset.route === route));
+
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.route === route);
+  });
 
   if (route === 'hub') {
     document.getElementById('hubView').classList.remove('hidden');
@@ -358,32 +274,66 @@ function navigateTo(route) {
     renderProfileView();
   } else if (route === 'admin') {
     document.getElementById('adminView').classList.remove('hidden');
-    setupAdminDropdowns();
     renderAdminTestsTable();
   }
 }
 
-document.querySelectorAll('.nav-btn').forEach((btn) => btn.addEventListener('click', () => navigateTo(btn.dataset.route)));
+document.querySelectorAll('.nav-btn').forEach((btn) => {
+  btn.addEventListener('click', () => navigateTo(btn.dataset.route));
+});
+
 document.getElementById('brandHomeBtn').addEventListener('click', () => {
   if (state.user) navigateTo('hub');
 });
 
 function toggleSidebarGroup(groupId) {
-  document.getElementById(groupId).classList.toggle('open');
+  const el = document.getElementById(groupId);
+  if (el) el.classList.toggle('open');
 }
 
-function buildHistoryTableHtml(items) {
-  if (!items || items.length === 0) return `<p style="color: var(--text-muted);">Hozircha natijalar yo‘q.</p>`;
-  const rows = items.map((h) => `
-    <tr>
-      <td><strong>${escapeHtml(formatDate(h.completedAt))}</strong></td>
-      <td><span class="exam-tag ${h.exam === 'SAT' ? 'tag-sat' : 'tag-ielts'}" style="margin:0;">${escapeHtml(h.exam)}</span></td>
-      <td>${escapeHtml(h.section)} — ${escapeHtml(h.part)}</td>
-      <td><strong style="color: var(--accent-primary);">${escapeHtml(h.scoreDisplay)}</strong></td>
-      <td>${h.feedback ? `<button class="btn btn-outline btn-sm" onclick='showSavedFeedbackModal("${escapeHtml(h.id)}")'>Tahlil</button>` : 'Tugallandi'}</td>
-    </tr>
-  `).join('');
-  return `<div style="overflow-x: auto;"><table class="data-table"><thead><tr><th>Sana</th><th>Imtihon</th><th>Bo‘lim</th><th>Natija</th><th>Amal</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+// ==================== HISTORY TABLE RENDERER ====================
+function buildHistoryTableHtml(items, emptyMsg = 'Hozircha topshirilgan testlar mavjud emas.') {
+  if (!items || items.length === 0) {
+    return `<p style="color: var(--text-muted); font-size: 0.92rem;">${escapeHtml(emptyMsg)}</p>`;
+  }
+  const rows = items
+    .map(
+      (h) => `
+      <tr>
+        <td><strong>${escapeHtml(formatDate(h.completedAt))}</strong></td>
+        <td><span class="exam-tag ${h.exam === 'SAT' ? 'tag-sat' : 'tag-ielts'}" style="margin:0;">${escapeHtml(h.exam)}</span></td>
+        <td>${escapeHtml(h.section)} — ${escapeHtml(h.part)}</td>
+        <td><span class="${h.mode === 'Strict Mock' ? 'strict-badge' : 'practice-badge'}">${escapeHtml(h.mode)}</span></td>
+        <td><strong style="color: var(--accent-primary); font-size: 1rem;">${escapeHtml(h.scoreDisplay)}</strong></td>
+        <td>
+          ${
+            h.feedback
+              ? `<button class="btn btn-outline btn-sm" onclick='showSavedFeedbackModal(${JSON.stringify(h.id)})'>Tahlilni ko‘rish</button>`
+              : `<span style="color: var(--text-muted); font-size: 0.82rem;">Yakunlangan</span>`
+          }
+        </td>
+      </tr>
+    `
+    )
+    .join('');
+
+  return `
+    <div style="overflow-x: auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Sana va Vaqt</th>
+            <th>Imtihon</th>
+            <th>Bo‘lim / Qism</th>
+            <th>Rejim</th>
+            <th>Natija / Ball</th>
+            <th>Tafsilot</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
 }
 
 function showSavedFeedbackModal(histId) {
@@ -391,849 +341,678 @@ function showSavedFeedbackModal(histId) {
   if (!item || !item.feedback) return;
   openModal(`
     <h3 style="font-size: 1.2rem; font-weight: 800; margin-bottom: 6px;">${escapeHtml(item.title)}</h3>
-    <div style="white-space: pre-wrap; font-size: 0.92rem; background: var(--bg-subtle); padding: 16px; border-radius: 8px; max-height: 60vh; overflow-y: auto;">${escapeHtml(item.feedback)}</div>
-    <div style="text-align: right; margin-top: 16px;"><button class="btn btn-primary" onclick="closeModal()">Yopish</button></div>
-  `);
-}
-
-function showTestResultModal({ title, total, correct, wrong, details }) {
-  const percent = total > 0 ? Math.round((correct / total) * 100) : 0;
-
-  const detailsHtml = details.map((d, i) => `
-    <div style="
-      padding: 12px 14px;
-      border-radius: 8px;
-      margin-bottom: 10px;
-      border: 1px solid ${d.isCorrect ? 'var(--success)' : 'var(--danger)'};
-      background: ${d.isCorrect ? 'var(--success-soft)' : 'var(--danger-soft)'};
-    ">
-      <div style="font-weight: 700; margin-bottom: 4px; color: var(--text-primary);">
-        ${i + 1}. ${escapeHtml(d.prompt)}
-      </div>
-      <div style="font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 14px;">
-        <span>Sizning javobingiz: <strong>${escapeHtml(d.userAnswer || 'Belgilamagan')}</strong> ${d.isCorrect ? '✅' : '❌'}</span>
-        ${!d.isCorrect ? `<span>To‘g‘ri javob: <strong style="color: var(--success);">${escapeHtml(d.correctAnswer)}</strong></span>` : ''}
-      </div>
-      ${d.explanation ? `<div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px;">💡 ${escapeHtml(d.explanation)}</div>` : ''}
-    </div>
-  `).join('');
-
-  openModal(`
-    <h2 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 4px;">Test Natijasi</h2>
-    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 14px;">${escapeHtml(title)}</p>
-
-    <div class="band-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 16px;">
-      <div class="band-box" style="border-color: var(--success);">
-        <div class="val" style="color: var(--success);">${correct}</div>
-        <div class="lbl">To‘g‘ri</div>
-      </div>
-      <div class="band-box" style="border-color: var(--danger);">
-        <div class="val" style="color: var(--danger);">${wrong}</div>
-        <div class="lbl">Xato</div>
-      </div>
-      <div class="band-box">
-        <div class="val">${percent}%</div>
-        <div class="lbl">${correct} / ${total}</div>
-      </div>
-    </div>
-
-    ${details.length > 0 ? `
-      <div style="font-weight: 700; font-size: 0.92rem; margin-bottom: 8px;">Savollar bo‘yicha tahlil:</div>
-      <div style="max-height: 45vh; overflow-y: auto; padding-right: 4px;">
-        ${detailsHtml}
-      </div>
-    ` : ''}
-
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">Sana: ${escapeHtml(formatDate(item.completedAt))} | Natija: <strong>${escapeHtml(item.scoreDisplay)}</strong></p>
+    <div style="white-space: pre-wrap; font-size: 0.92rem; line-height: 1.65; background: var(--bg-subtle); padding: 16px; border-radius: 8px;">${escapeHtml(item.feedback)}</div>
     <div style="text-align: right; margin-top: 16px;">
-      <button type="button" class="btn btn-primary" onclick="closeModal()">Tushunarli</button>
+      <button class="btn btn-primary" onclick="closeModal()">Yopish</button>
     </div>
   `);
 }
 
 function renderHubHistory() {
-  document.getElementById('hubHistoryTableWrap').innerHTML = buildHistoryTableHtml(state.history.slice(0, 6));
-}
-
-// ==================== TAKE TEST KARTOCHKALARI GRIDI ====================
-function buildTestCardsGridHtml(testsList, examType) {
-  if (!testsList || testsList.length === 0) {
-    return `<p style="color: var(--text-muted); margin-top: 12px;">Hozircha bu bo‘limda testlar mavjud emas.</p>`;
+  if (state.user) {
+    const tIelts = document.getElementById('hubTargetIelts');
+    const tSat = document.getElementById('hubTargetSat');
+    const tTotal = document.getElementById('hubTotalTests');
+    const tStrict = document.getElementById('hubStrictCount');
+    if (tIelts) tIelts.textContent = state.user.targetIelts || '8.0';
+    if (tSat) tSat.textContent = state.user.targetSat || '1520';
+    if (tTotal) tTotal.textContent = String(state.history.length);
+    if (tStrict) tStrict.textContent = String(state.history.filter((h) => h.mode === 'Strict Mock').length);
   }
-
-  return `
-    <div class="test-cards-grid">
-      ${testsList.map(t => {
-        const completed = state.history.some(h => h.title === t.title || (h.section === t.section && h.part === t.part));
-        const pct = completed ? 100 : 0;
-        const startCall = examType === 'SAT'
-          ? `window._launchSatTestById('${escapeHtml(t.id)}')`
-          : `window._launchIeltsTestById('${escapeHtml(t.id)}')`;
-
-        const rawDate = t.createdAt || t.addedAt || t.date;
-        const addedDateText = rawDate ? formatDate(rawDate) : 'Asosiy baza';
-
-        return `
-          <div class="pm-test-card">
-            <div class="pm-card-badge">P</div>
-            <div class="pm-card-title" style="margin-bottom: 6px;">${escapeHtml(t.title || `${t.section} — ${t.part}`)}</div>
-            <div style="font-size: 0.76rem; color: var(--text-muted); margin-bottom: 14px;">
-              📅 ${escapeHtml(addedDateText)}
-            </div>
-            <div class="pm-progress-ring ${pct > 0 ? 'done' : ''}">${pct}%</div>
-            <button type="button" class="pm-take-btn" onclick="${startCall}">
-              <span>⚡</span>
-              <span>Take Test</span>
-            </button>
-            <div class="pm-card-actions">
-              <button type="button" class="pm-circle-icon-btn" title="Practice rejimida ishlash" onclick="${startCall}">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
-              </button>
-              <button type="button" class="pm-circle-icon-btn" title="Natijalar tarixi" onclick="${examType === 'SAT' ? 'renderSatHistoryView()' : 'renderIeltsHistoryView()'}">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="12" cy="14" r="3"/><polyline points="12 13 12 14 13 15"/></svg>
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `;
+  const wrap = document.getElementById('hubHistoryTableWrap');
+  wrap.innerHTML = buildHistoryTableHtml(state.history.slice(0, 6));
 }
 
-window._launchIeltsTestById = (id) => {
-  const t = state.tests.find(x => x.id === id);
-  if (!t) return;
-  launchIeltsSession({
-    mode: 'Practice',
-    title: `${t.section} — ${t.part}`,
-    tests: [t],
-    totalMinutes: t.durationMinutes || 20
-  });
-};
-
-window._launchSatTestById = (id) => {
-  const mod = state.tests.find(x => x.id === id);
-  if (!mod) return;
-  launchBluebookEngine({
-    mode: 'Practice',
-    section: mod.section,
-    part: mod.part,
-    title: mod.title,
-    questions: mod.questions || [],
-    minutes: mod.durationMinutes || 32
-  });
-};
-
-// ==================== IELTS ====================
+// ==================== IELTS WORKSPACE ====================
 function renderIeltsOverview() {
-  const ieltsTests = state.tests.filter(t => t.exam === 'IELTS');
-  document.getElementById('ieltsWorkspaceContent').innerHTML = `
+  clearActiveTimer();
+  const root = document.getElementById('ieltsWorkspaceContent');
+  const ieltsHist = state.history.filter((h) => h.exam === 'IELTS');
+  root.innerHTML = `
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-        <div>
-          <span class="exam-tag tag-ielts">IELTS Academic</span>
-          <h1 style="font-size: 1.55rem; font-weight: 800;">Barcha IELTS Testlari</h1>
-        </div>
-        <button class="btn btn-primary" onclick="openIeltsStrictMockHub()">Strict Mock boshlash</button>
+      <span class="exam-tag tag-ielts">IELTS Academic Simulator</span>
+      <h1 style="font-size: 1.6rem; font-weight: 800; margin-bottom: 8px;">IELTS Tayyorgarlik va Imtihon Markazi</h1>
+      <p style="color: var(--text-secondary); margin-bottom: 18px;">
+        Chap menyudan istalgan bo‘lim ustiga sichqonchani olib boring (hover) yoki bosing: <strong>Reading (Passage 1–3)</strong>, <strong>Listening (Part 1–4)</strong>, <strong>Writing (Task 1–2)</strong> va <strong>Speaking (Part 1–3)</strong>.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+        <button class="btn btn-primary" onclick="openIeltsStrictMockHub()">⏱️ Strict Mock Rejimini Boshlash</button>
+        <button class="btn btn-outline" onclick="openIeltsMixedPracticeBuilder()">🧩 Mixed Practise Yaratish</button>
       </div>
-      ${buildTestCardsGridHtml(ieltsTests, 'IELTS')}
+    </div>
+
+    <div class="card">
+      <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 12px;">So‘nggi IELTS Natijalari Tarixi</h3>
+      ${buildHistoryTableHtml(ieltsHist.slice(0, 8), 'Hali IELTS bo‘limidan test ishlanmagan.')}
     </div>
   `;
 }
 
 function renderIeltsHistoryView() {
-  document.getElementById('ieltsWorkspaceContent').innerHTML = `<div class="card"><h2>IELTS Tarixi</h2>${buildHistoryTableHtml(state.history.filter(h => h.exam === 'IELTS'))}</div>`;
+  clearActiveTimer();
+  const root = document.getElementById('ieltsWorkspaceContent');
+  const ieltsHist = state.history.filter((h) => h.exam === 'IELTS');
+  root.innerHTML = `
+    <div class="card">
+      <h2 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 6px;">IELTS Imtihonlar Tarixi</h2>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 16px;">Barcha topshirilgan Reading, Listening, Writing va Speaking sessiyalari sanasi va AI baholari bilan.</p>
+      ${buildHistoryTableHtml(ieltsHist, 'Hali IELTS tarixi bo‘sh.')}
+    </div>
+  `;
 }
 
+// Start a single IELTS part (Reading Passage, Listening Part, Writing Task, Speaking Part)
 function startIeltsPart(section, part) {
-  const matched = state.tests.filter(x => x.exam === 'IELTS' && x.section === section && x.part === part);
-  if (matched.length === 0) {
-    alert('Test topilmadi.');
-    return;
-  }
-  document.getElementById('ieltsWorkspaceContent').innerHTML = `
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div>
-          <span class="exam-tag tag-ielts">IELTS ${escapeHtml(section)}</span>
-          <h2 style="font-size: 1.4rem; font-weight: 800;">${escapeHtml(section)} — ${escapeHtml(part)}</h2>
-        </div>
-        <button class="btn btn-outline btn-sm" onclick="renderIeltsOverview()">← Barcha testlar</button>
-      </div>
-      ${buildTestCardsGridHtml(matched, 'IELTS')}
-    </div>
-  `;
-}
-
-function openIeltsStrictMockHub() {
-  document.getElementById('ieltsWorkspaceContent').innerHTML = `
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-        <div>
-          <span class="strict-badge">Strict Mock</span>
-          <h2 style="font-size: 1.45rem; font-weight: 800; margin-top: 6px;">IELTS Strict Mock</h2>
-        </div>
-        <button class="btn btn-outline btn-sm" onclick="renderIeltsOverview()">← Orqaga</button>
-      </div>
-
-      <!-- HAMMASI 1TADA FULL MOCK -->
-      <div class="card" style="background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #ffffff; border: none; margin-bottom: 20px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
-          <div>
-            <span class="exam-tag" style="background: rgba(255,255,255,0.16); color: #ffffff; margin-bottom: 8px;">To‘liq Imtihon Simulyatori</span>
-            <h3 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 6px;">Full IELTS Mock (Hammasi 1tada)</h3>
-            <p style="color: #cbd5e1; font-size: 0.9rem; max-width: 600px;">
-              Listening + Reading + Writing + Speaking — barcha 4 bo‘lim ketma-ket bitta yagona imtihon sessiyasida.
-            </p>
-          </div>
-          <button type="button" class="btn" style="background: #ffffff; color: #0f172a; font-weight: 800; padding: 12px 22px;" onclick="launchIeltsFullAllMock()">
-            ⚡ To‘liq Mockni Boshlash (165m)
-          </button>
-        </div>
-      </div>
-
-      <!-- ALOHIDA BO'LIMLAR -->
-      <div class="exam-grid" style="margin-bottom: 0;">
-        <div class="card" style="margin:0;">
-          <h3 style="margin-bottom: 6px;">Listening Full Mock</h3>
-          <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 14px;">Barcha Listening qismlari (Part 1–4)</p>
-          <button type="button" class="btn btn-primary" onclick="launchIeltsStrictSection('Listening', 30)">Boshlash (30m)</button>
-        </div>
-
-        <div class="card" style="margin:0;">
-          <h3 style="margin-bottom: 6px;">Reading Full Mock</h3>
-          <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 14px;">Barcha Reading matnlari (Passage 1–3)</p>
-          <button type="button" class="btn btn-primary" onclick="launchIeltsStrictSection('Reading', 60)">Boshlash (60m)</button>
-        </div>
-
-        <div class="card" style="margin:0;">
-          <h3 style="margin-bottom: 6px;">Writing Full Mock</h3>
-          <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 14px;">Task 1 va Task 2 insho simulyatori</p>
-          <button type="button" class="btn btn-primary" onclick="launchIeltsStrictSection('Writing', 60)">Boshlash (60m)</button>
-        </div>
-
-        <div class="card" style="margin:0;">
-          <h3 style="margin-bottom: 6px;">Speaking Full Mock</h3>
-          <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 14px;">Part 1, Part 2 va Part 3 savollari</p>
-          <button type="button" class="btn btn-primary" onclick="launchIeltsStrictSection('Speaking', 15)">Boshlash (15m)</button>
-        </div>
-      </div>
-    </div>
-  `;
-}
-
-function launchIeltsFullAllMock() {
-  const order = ['Listening', 'Reading', 'Writing', 'Speaking'];
-  const allTests = order.flatMap(sec =>
-    state.tests.filter(t => t.exam === 'IELTS' && t.section === sec)
+  const candidates = state.tests.filter(
+    (t) => t.exam === 'IELTS' && t.section === section && t.part === part
   );
-
-  if (allTests.length === 0) {
-    alert('Bazadan IELTS testlari topilmadi.');
+  if (candidates.length === 0) {
+    document.getElementById('ieltsWorkspaceContent').innerHTML = `
+      <div class="card">
+        <h3>${escapeHtml(section)} — ${escapeHtml(part)}</h3>
+        <p style="color: var(--text-muted); margin-top: 8px;">Ushbu qism uchun test topilmadi. Admin panel orqali yangi test yuklang.</p>
+      </div>
+    `;
     return;
   }
-
   launchIeltsSession({
-    mode: 'Strict Mock',
-    title: 'Full IELTS Mock (All 4 Sections)',
-    tests: allTests,
-    totalMinutes: 165
+    mode: 'Practice',
+    title: `${section} — ${part}`,
+    tests: [candidates[0]],
+    totalMinutes: candidates[0].durationMinutes || 20,
+    strict: false
   });
 }
 
-function launchIeltsStrictSection(section, minutes) {
-  const tests = state.tests.filter((t) => t.exam === 'IELTS' && t.section === section);
-  if (tests.length === 0) {
-    alert('Testlar topilmadi.');
-    return;
-  }
-  launchIeltsSession({ mode: 'Strict Mock', title: `IELTS ${section} Full Mock`, tests, totalMinutes: minutes });
+// Strict Mock Hub for IELTS (Reading 60m, Writing 60m, Listening 32m, Speaking 12m)
+function openIeltsStrictMockHub() {
+  clearActiveTimer();
+  const root = document.getElementById('ieltsWorkspaceContent');
+  root.innerHTML = `
+    <div class="card">
+      <span class="strict-badge">Strict Exam Environment</span>
+      <h2 style="font-size: 1.45rem; font-weight: 800; margin: 8px 0;">IELTS Strict Mock Imtihonlari</h2>
+      <p style="color: var(--text-secondary); margin-bottom: 20px;">
+        Strict rejimda taymerni to‘xtatib bo‘lmaydi. Reading va Writing uchun qat’iy <strong>60 daqiqa</strong> beriladi va vaqt tugashi bilan javoblar avtomatik topshiriladi.
+      </p>
+
+      <div class="exam-grid">
+        <div class="card" style="margin:0;">
+          <h3>📖 Reading Full Mock</h3>
+          <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 8px 0 14px;">Passage 1 + Passage 2 + Passage 3 | Qat’iy 60:00 taymer</p>
+          <button class="btn btn-primary" onclick="launchIeltsStrictSection('Reading', 60)">Boshlash (60 min)</button>
+        </div>
+
+        <div class="card" style="margin:0;">
+          <h3>✍️ Writing Full Mock (AI)</h3>
+          <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 8px 0 14px;">Task 1 + Task 2 | Qat’iy 60:00 taymer + Gemini 3 Flash baholashi</p>
+          <button class="btn btn-primary" onclick="launchIeltsStrictSection('Writing', 60)">Boshlash (60 min)</button>
+        </div>
+
+        <div class="card" style="margin:0;">
+          <h3>🎧 Listening Full Mock</h3>
+          <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 8px 0 14px;">Part 1 + Part 2 + Part 3 + Part 4 | Qat’iy 32:00 taymer</p>
+          <button class="btn btn-primary" onclick="launchIeltsStrictSection('Listening', 32)">Boshlash (32 min)</button>
+        </div>
+
+        <div class="card" style="margin:0;">
+          <h3>🎙️ Speaking Full Mock (AI)</h3>
+          <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 8px 0 14px;">Part 1 + Part 2 + Part 3 | Qat’iy 12:00 taymer + AI Examiner</p>
+          <button class="btn btn-primary" onclick="launchIeltsStrictSection('Speaking', 12)">Boshlash (12 min)</button>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
+function launchIeltsStrictSection(section, minutes) {
+  const sectionTests = state.tests.filter((t) => t.exam === 'IELTS' && t.section === section);
+  if (sectionTests.length === 0) {
+    alert(`${section} bo‘limida testlar topilmadi.`);
+    return;
+  }
+  launchIeltsSession({
+    mode: 'Strict Mock',
+    title: `IELTS ${section} Full Strict Mock`,
+    tests: sectionTests,
+    totalMinutes: minutes,
+    strict: true
+  });
+}
+
+// Mixed Practice Builder for IELTS
 function openIeltsMixedPracticeBuilder() {
-  const checkboxes = state.tests.filter(t => t.exam === 'IELTS').map(t => `
-    <label class="option-row"><input type="checkbox" class="mixed-ielts-cb" value="${t.id}" checked /> ${escapeHtml(t.section)} — ${escapeHtml(t.part)}</label>
-  `).join('');
+  clearActiveTimer();
+  const ieltsTests = state.tests.filter((t) => t.exam === 'IELTS');
+  const checkboxes = ieltsTests
+    .map(
+      (t) => `
+      <label class="option-row" style="justify-content: flex-start; gap: 12px;">
+        <input type="checkbox" class="mixed-ielts-cb" value="${escapeHtml(t.id)}" checked />
+        <div>
+          <strong>${escapeHtml(t.section)} — ${escapeHtml(t.part)}</strong>: ${escapeHtml(t.title)}
+        </div>
+      </label>
+    `
+    )
+    .join('');
+
   document.getElementById('ieltsWorkspaceContent').innerHTML = `
-    <div class="card"><h2>Mixed Practice</h2>${checkboxes}<button class="btn btn-primary" style="margin-top:14px;" onclick="startSelectedIeltsMixed()">Boshlash</button></div>
+    <div class="card">
+      <span class="practice-badge">Custom Mixed Practise</span>
+      <h2 style="font-size: 1.4rem; font-weight: 800; margin: 8px 0;">Aralash (Mixed) Practise Konstruktori</h2>
+      <p style="color: var(--text-secondary); margin-bottom: 16px;">
+        O‘zingiz xohlagan Reading, Listening, Writing va Speaking qismlarini belgilang va bitta aralash mashg‘ulot sifatida ishlang.
+      </p>
+      <div style="margin-bottom: 18px;">${checkboxes}</div>
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <button class="btn btn-primary" onclick="startSelectedIeltsMixed()">Tanlangan qismlarni boshlash</button>
+      </div>
+    </div>
   `;
 }
 
 function startSelectedIeltsMixed() {
-  const ids = Array.from(document.querySelectorAll('.mixed-ielts-cb:checked')).map(el => el.value);
-  const tests = state.tests.filter(t => ids.includes(t.id));
-  if (tests.length === 0) return;
-  launchIeltsSession({ mode: 'Practice', title: 'IELTS Mixed', tests, totalMinutes: 40 });
+  const checkedIds = Array.from(document.querySelectorAll('.mixed-ielts-cb:checked')).map((el) => el.value);
+  if (checkedIds.length === 0) {
+    alert('Kamida bitta qismni tanlang.');
+    return;
+  }
+  const selectedTests = state.tests.filter((t) => checkedIds.includes(t.id));
+  const totalMins = selectedTests.reduce((acc, t) => acc + (t.durationMinutes || 15), 0);
+  launchIeltsSession({
+    mode: 'Practice',
+    title: `IELTS Mixed Practice (${selectedTests.length} ta qism)`,
+    tests: selectedTests,
+    totalMinutes: totalMins,
+    strict: false
+  });
 }
 
-function launchIeltsSession({ mode, title, tests, totalMinutes }) {
+// Core IELTS Session Runner (Supports Single Part, Strict Full Mock, and Mixed Practice)
+function launchIeltsSession({ mode, title, tests, totalMinutes, strict }) {
   clearActiveTimer();
-  enterExamMode();
   const root = document.getElementById('ieltsWorkspaceContent');
   let activeIdx = 0;
-  const userAnswers = {};
-  const userEssays = {};
-  const aiEvaluations = {};
-
-  window._speakingAudioUrls = window._speakingAudioUrls || {};
-  let activeRecognition = null;
-  let activeMediaRecorder = null;
-  let audioChunks = [];
+  const userAnswers = {}; // questionId -> selected option
+  const userEssays = {}; // testId -> essay or speaking transcript
+  const aiEvaluations = {}; // testId -> ai eval object
 
   state.timerSecondsLeft = totalMinutes * 60;
   state.timerElapsed = 0;
 
-  function renderSub(preserveScroll = false) {
-    const prevPassageScroll = preserveScroll ? (root.querySelector('.passage-box')?.scrollTop || 0) : 0;
-    const prevQuestionsScroll = preserveScroll ? (root.querySelector('.questions-box')?.scrollTop || 0) : 0;
-
+  function renderCurrentSubTest() {
     const t = tests[activeIdx];
-    const currentLabel = `${t.section} — ${t.part}`;
-
-    const switchList = tests.length > 1
-      ? tests.map((item, idx) => ({
-          label: `${item.section} — ${item.part}`,
-          sub: item.title && item.title !== `${item.section} — ${item.part}` ? item.title : '',
-          isActive: idx === activeIdx,
-          action: `window._switchIeltsIdx(${idx})`
-        }))
-      : state.tests
-          .filter(x => x.exam === t.exam && x.section === t.section)
-          .map(item => ({
-            label: `${item.section} — ${item.part}`,
-            sub: item.title && item.title !== `${item.section} — ${item.part}` ? item.title : '',
-            isActive: item.id === t.id,
-            action: `window._switchIeltsTestById('${item.id}')`
-          }));
-
-    const dropdownHtml = switchList.map(item => `
-      <button type="button" class="part-dropdown-item ${item.isActive ? 'active' : ''}" onclick="${item.action}">
-        <span>${escapeHtml(item.label)} ${item.isActive ? '✓' : ''}</span>
-        ${item.sub ? `<small style="color: var(--text-muted); font-size: 0.78rem;">${escapeHtml(item.sub)}</small>` : ''}
-      </button>
-    `).join('');
-
-    let body = '';
-    if (t.section === 'Reading' || t.section === 'Listening') {
-      const qHtml = (t.questions || []).map((q, idx) => {
-        const fullKey = `${t.id}_${q.id || idx + 1}`;
-        const hasOptions = Array.isArray(q.options) && q.options.length > 0;
-        const promptText = q.prompt || q.question || '';
-
-        if (hasOptions) {
-          const maxSelect = getQuestionMaxSelect(q);
-          const currentSel = Array.isArray(userAnswers[fullKey])
-            ? userAnswers[fullKey]
-            : (userAnswers[fullKey] ? [userAnswers[fullKey]] : []);
-
-          const hintBadge = maxSelect > 1
-            ? `<div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-top: 4px;" id="qcount_${escapeHtml(fullKey)}">${maxSelect} ta variant tanlang (${currentSel.length}/${maxSelect})</div>`
-            : '';
-
-          const opts = q.options.map(opt => {
-            const code = extractOptCode(opt);
-            const isSelected = currentSel.includes(code);
-            return `<div class="option-row ${isSelected ? 'selected' : ''}" data-qkey="${escapeHtml(fullKey)}" data-optcode="${escapeHtml(code)}" onclick="window._ieltsOpt('${escapeHtml(fullKey)}', '${escapeHtml(code)}', ${maxSelect})"><span>${escapeHtml(opt)}</span></div>`;
-          }).join('');
-
-          return `<div class="question-item"><strong>${escapeHtml(promptText)}</strong>${hintBadge}${opts}</div>`;
-        }
-
-        const savedVal = escapeHtml(userAnswers[fullKey] || '');
-        if (/_{2,}/.test(promptText)) {
-          const inlinePrompt = escapeHtml(promptText).replace(
-            /_{2,}/,
-            `<input type="text" class="input gap-fill-input" data-key="${fullKey}" value="${savedVal}" placeholder="Javob..." style="display:inline-block; width:170px; padding:4px 10px; margin:0 4px;" />`
-          );
-          return `<div class="question-item" style="line-height: 2;"><strong>${inlinePrompt}</strong></div>`;
-        }
-
-        return `
-          <div class="question-item">
-            <strong>${escapeHtml(promptText)}</strong>
-            <div>
-              <input type="text" class="input gap-fill-input" data-key="${fullKey}" value="${savedVal}" placeholder="Javobni kiriting..." style="margin-top: 8px; max-width: 340px;" />
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      const audioPlayerHtml = t.audioUrl
-        ? `<audio controls src="${escapeHtml(t.audioUrl)}" style="width:100%; margin-bottom:12px;"></audio>`
+    const partTabs =
+      tests.length > 1
+        ? `<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+            ${tests
+              .map(
+                (item, idx) => `
+              <button class="btn btn-sm ${idx === activeIdx ? 'btn-primary' : 'btn-outline'}" onclick="window._ieltsSwitchTab(${idx})">
+                ${escapeHtml(item.section)} ${escapeHtml(item.part)}
+              </button>
+            `
+              )
+              .join('')}
+          </div>`
         : '';
 
-      body = `
+    let bodyHtml = '';
+
+    if (t.section === 'Reading') {
+      const paragraphs = (t.passage || '')
+        .split('\n\n')
+        .map((p) => `<p>${escapeHtml(p)}</p>`)
+        .join('');
+      const qHtml = (t.questions || [])
+        .map((q) => {
+          const fullQKey = `${t.id}_${q.id}`;
+          const opts = (q.options || [])
+            .map((opt) => {
+              const optCode = opt.includes('.') ? opt.split('.')[0].trim() : opt.trim();
+              const isSel = userAnswers[fullQKey] === optCode;
+              return `
+                <div class="option-row ${isSel ? 'selected' : ''}" onclick="window._ieltsSelectOpt('${fullQKey}', '${escapeHtml(optCode)}')">
+                  <span>${escapeHtml(opt)}</span>
+                </div>
+              `;
+            })
+            .join('');
+          return `
+            <div class="question-item">
+              <div style="font-weight: 700; margin-bottom: 6px;">${escapeHtml(q.prompt)}</div>
+              ${opts}
+            </div>
+          `;
+        })
+        .join('');
+
+      bodyHtml = `
         <div class="split-exam-grid">
           <div class="passage-box">
-            ${audioPlayerHtml}
-            <p style="white-space: pre-line;">${escapeHtml(t.passage || t.transcript || '')}</p>
+            <h3 style="font-family: var(--font-sans); font-weight: 800; margin-bottom: 12px;">${escapeHtml(t.title)}</h3>
+            ${paragraphs}
           </div>
-          <div class="questions-box">${qHtml}</div>
+          <div class="questions-box">
+            <h4 style="font-weight: 800; margin-bottom: 14px;">Savollar (${(t.questions || []).length} ta)</h4>
+            ${qHtml}
+          </div>
+        </div>
+      `;
+    } else if (t.section === 'Listening') {
+      const qHtml = (t.questions || [])
+        .map((q) => {
+          const fullQKey = `${t.id}_${q.id}`;
+          const opts = (q.options || [])
+            .map((opt) => {
+              const optCode = opt.includes('.') ? opt.split('.')[0].trim() : opt.trim();
+              const isSel = userAnswers[fullQKey] === optCode;
+              return `
+                <div class="option-row ${isSel ? 'selected' : ''}" onclick="window._ieltsSelectOpt('${fullQKey}', '${escapeHtml(optCode)}')">
+                  <span>${escapeHtml(opt)}</span>
+                </div>
+              `;
+            })
+            .join('');
+          return `
+            <div class="question-item">
+              <div style="font-weight: 700; margin-bottom: 6px;">${escapeHtml(q.prompt)}</div>
+              ${opts}
+            </div>
+          `;
+        })
+        .join('');
+
+      bodyHtml = `
+        <div class="card">
+          <h3 style="font-weight: 800; margin-bottom: 10px;">🎧 ${escapeHtml(t.title)}</h3>
+          ${
+            t.audioUrl
+              ? `<audio controls src="${escapeHtml(t.audioUrl)}" style="width: 100%; margin-bottom: 12px;"></audio>`
+              : `<div style="background: var(--bg-subtle); padding: 12px; border-radius: 8px; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+                  <span style="font-size: 0.88rem; color: var(--text-secondary);">CD Audio / Sintezlangan diktor ovozi:</span>
+                  <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="window._playTtsTranscript()">▶ Audio Eshitish</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="window.speechSynthesis && window.speechSynthesis.cancel()">⏹ To‘xtatish</button>
+                  </div>
+                </div>`
+          }
+          <div>${qHtml}</div>
+        </div>
+      `;
+    } else if (t.section === 'Writing') {
+      const currentVal = userEssays[t.id] || '';
+      const words = currentVal.trim() ? currentVal.trim().split(/\s+/).length : 0;
+      const ev = aiEvaluations[t.id];
+
+      bodyHtml = `
+        <div class="split-exam-grid">
+          <div class="passage-box" style="font-family: var(--font-sans);">
+            <span class="exam-tag tag-ielts">${escapeHtml(t.part)}</span>
+            <h3 style="font-weight: 800; margin-bottom: 12px;">${escapeHtml(t.title)}</h3>
+            <div style="white-space: pre-wrap; font-size: 0.95rem; line-height: 1.65;">${escapeHtml(t.prompt || '')}</div>
+          </div>
+
+          <div class="questions-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <strong>Javobingiz (Insho):</strong>
+              <span id="writingWordCounter" style="font-family: var(--font-mono); font-size: 0.85rem; font-weight: 700;">So‘zlar: ${words} / ${t.minWords || 150}+</span>
+            </div>
+            <textarea class="textarea" id="writingEditorArea" rows="13" placeholder="Academic English javobingizni bu yerga yozing...">${escapeHtml(currentVal)}</textarea>
+            <div style="margin-top: 12px; display: flex; gap: 10px;">
+              <button type="button" class="btn btn-primary" id="evalWritingBtn" onclick="window._evaluateCurrentWriting()">
+                🤖 AI Assistent bilan baholash
+              </button>
+            </div>
+            <div id="writingAiOutput">${ev ? renderAiEvalHtml(ev) : ''}</div>
+          </div>
         </div>
       `;
     } else if (t.section === 'Speaking') {
-      const questionsListHtml = (t.questions && t.questions.length > 0)
-        ? `<ul style="margin: 10px 0 14px 20px; color: var(--text-primary); line-height: 1.7;">
-            ${t.questions.map(q => `<li><strong>${escapeHtml(q.prompt || q.question || '')}</strong></li>`).join('')}
-           </ul>`
-        : '';
+      const currentVal = userEssays[t.id] || '';
+      const ev = aiEvaluations[t.id];
 
-      const audioPlaybackHtml = window._speakingAudioUrls[t.id]
-        ? `<div style="margin-top: 12px;">
-             <div style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px;">Yozib olingan ovozingiz:</div>
-             <audio controls src="${window._speakingAudioUrls[t.id]}" style="width: 100%; max-width: 420px;"></audio>
-           </div>`
-        : '';
-
-      body = `
+      bodyHtml = `
         <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom: 10px;">
-            <div>
-              <span class="exam-tag tag-ielts">IELTS Speaking • ${escapeHtml(t.part)}</span>
-              <h3 style="font-size: 1.25rem; font-weight: 800; margin-top: 4px;">${escapeHtml(t.title)}</h3>
-            </div>
-            <button type="button" class="btn btn-outline btn-sm" onclick="window._speakExaminerPrompt('${t.id}')">
-              🔊 Savolni tinglash (Examiner)
+          <span class="exam-tag tag-ielts">IELTS Speaking Examiner</span>
+          <h3 style="font-weight: 800; margin: 8px 0 12px;">${escapeHtml(t.title)}</h3>
+          <div style="background: var(--bg-subtle); padding: 16px; border-radius: 8px; white-space: pre-wrap; margin-bottom: 16px; font-weight: 500;">${escapeHtml(t.prompt || '')}</div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+            <button type="button" class="btn btn-outline btn-sm" id="micRecordBtn" onclick="window._toggleSpeechRecognition()">
+              🎙️ Mikrofon orqali gapirish (Ovozni matnga o‘girish)
             </button>
+            <span id="micStatusLabel" style="font-size: 0.84rem; color: var(--text-muted); align-self: center;"></span>
           </div>
 
-          <div style="background: var(--bg-subtle); padding: 14px 16px; border-radius: 8px; margin-bottom: 16px; border-left: 4px solid var(--accent-primary);">
-            <p style="white-space: pre-line; font-weight: 500;">${escapeHtml(t.prompt || '')}</p>
-            ${questionsListHtml}
+          <div class="form-group">
+            <label class="form-label">Speaking Javobingiz (Ovozli yozuv yoki matn ko‘rinishida):</label>
+            <textarea class="textarea" id="speakingTranscriptArea" rows="6" placeholder="Mikrofon tugmasini bosib gapiring yoki javobingizni yozing...">${escapeHtml(currentVal)}</textarea>
           </div>
 
-          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
-            <button type="button" id="startRecBtn" class="btn btn-primary" onclick="window._startSpeakingRecord('${t.id}')">
-              🎙️ Ovozli javobni boshlash
-            </button>
-            <button type="button" id="stopRecBtn" class="btn btn-danger hidden" onclick="window._stopSpeakingRecord(false)">
-              ⏹️ To‘xtatish
-            </button>
-            <span id="recStatusBadge" style="font-size: 0.88rem; font-weight: 700; color: var(--text-muted);">
-              Mikrofon tayyor
-            </span>
-          </div>
-
-          ${audioPlaybackHtml}
-
-          <div class="form-group" style="margin-top: 14px;">
-            <label class="form-label">Nutqingiz matni (Speech-to-Text avtomatik yozadi):</label>
-            <textarea class="textarea" id="speakingTranscriptArea" rows="6" placeholder="Mikrofon tugmasini bosib ingliz tilida gapiring...">${escapeHtml(userEssays[t.id] || '')}</textarea>
-          </div>
-
-          <button type="button" class="btn btn-sat" id="evalSpeakingBtn" onclick="window._evalSpeaking('${t.id}')">
-            🤖 AI Examiner orqali baholash
+          <button type="button" class="btn btn-primary" id="evalSpeakingBtn" onclick="window._evaluateCurrentSpeaking()">
+            🤖 AI Assistent Speaking Baholash
           </button>
-
-          <div id="aiOut">${aiEvaluations[t.id] ? renderAiSpeakingEvalHtml(aiEvaluations[t.id]) : ''}</div>
-        </div>
-      `;
-    } else {
-      const imgHtml = t.imageUrl
-        ? `<img src="${escapeHtml(t.imageUrl)}" alt="Task visual" style="max-width:100%; max-height:320px; border-radius:8px; margin-bottom:12px;" />`
-        : '';
-      body = `
-        <div class="card">
-          <h3>${escapeHtml(t.title)}</h3>
-          ${imgHtml}
-          <p style="white-space: pre-line; margin-bottom: 12px;">${escapeHtml(t.prompt || '')}</p>
-          <textarea class="textarea" id="essayArea" rows="10" placeholder="Javobingizni yozing...">${escapeHtml(userEssays[t.id] || '')}</textarea>
-          <button class="btn btn-primary" style="margin-top:10px;" onclick="window._evalWriting('${t.id}')">AI orqali baholash</button>
-          <div id="aiOut">${aiEvaluations[t.id] ? renderAiEvalHtml(aiEvaluations[t.id]) : ''}</div>
+          <div id="speakingAiOutput">${ev ? renderAiEvalHtml(ev) : ''}</div>
         </div>
       `;
     }
 
     root.innerHTML = `
       <div class="timer-banner">
-        <div style="display:flex; align-items:center; gap:10px; position:relative; flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline btn-sm" onclick="navigateTo('hub')">← Bosh sahifa</button>
-          <span class="${mode === 'Strict Mock' ? 'strict-badge' : 'practice-badge'}">${mode}</span>
-          <button type="button" id="ieltsPartPickerBtn" class="part-picker-btn" onclick="window._toggleIeltsDropdown(event)">
-            <span>${escapeHtml(currentLabel)}</span>
-            <span style="font-size: 0.8rem;">▾</span>
-          </button>
-
-          <div id="ieltsPartDropdown" class="part-dropdown-menu hidden">
-            ${dropdownHtml}
-          </div>
+        <div>
+          <span class="${strict ? 'strict-badge' : 'practice-badge'}">${escapeHtml(mode)}</span>
+          <strong style="margin-left: 8px; font-size: 1.02rem;">${escapeHtml(title)}</strong>
         </div>
-
-        <div style="display:flex; align-items:center; gap:12px;">
-          <div class="timer-clock" id="sessionClock">${formatClock(state.timerSecondsLeft)}</div>
-          <button class="btn btn-primary btn-sm" onclick="window._finishIelts()">Yakunlash</button>
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="timer-clock" id="ieltsSessionClock">${formatClock(state.timerSecondsLeft)}</div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="window._finishIeltsSession(false)">Yakunlash va Saqlash</button>
         </div>
       </div>
-      ${body}
+      ${partTabs}
+      ${bodyHtml}
     `;
 
-    const area = document.getElementById('essayArea');
-    if (area) area.addEventListener('input', e => userEssays[t.id] = e.target.value);
-
-    const spArea = document.getElementById('speakingTranscriptArea');
-    if (spArea) spArea.addEventListener('input', e => userEssays[t.id] = e.target.value);
-
-    document.querySelectorAll('.gap-fill-input').forEach(inp => {
-      inp.addEventListener('input', (e) => {
-        userAnswers[e.target.dataset.key] = e.target.value;
+    // Bind live editor listeners
+    const wArea = document.getElementById('writingEditorArea');
+    if (wArea) {
+      wArea.addEventListener('input', (e) => {
+        userEssays[t.id] = e.target.value;
+        const wc = e.target.value.trim() ? e.target.value.trim().split(/\s+/).length : 0;
+        const counter = document.getElementById('writingWordCounter');
+        if (counter) counter.textContent = `So‘zlar: ${wc} / ${t.minWords || 150}+`;
       });
-    });
-
-    if (preserveScroll) {
-      const newPassageBox = root.querySelector('.passage-box');
-      const newQuestionsBox = root.querySelector('.questions-box');
-      if (newPassageBox) newPassageBox.scrollTop = prevPassageScroll;
-      if (newQuestionsBox) newQuestionsBox.scrollTop = prevQuestionsScroll;
+    }
+    const sArea = document.getElementById('speakingTranscriptArea');
+    if (sArea) {
+      sArea.addEventListener('input', (e) => {
+        userEssays[t.id] = e.target.value;
+      });
     }
   }
 
-  window._toggleIeltsDropdown = (e) => {
-    e.stopPropagation();
-    const dd = document.getElementById('ieltsPartDropdown');
-    if (dd) dd.classList.toggle('hidden');
-  };
-
-  window._switchIeltsIdx = (idx) => {
-    window._stopSpeakingRecord(true);
+  window._ieltsSwitchTab = (idx) => {
     activeIdx = idx;
-    renderSub(false);
+    renderCurrentSubTest();
   };
 
-  window._switchIeltsTestById = (testId) => {
-    window._stopSpeakingRecord(true);
-    const found = state.tests.find(x => x.id === testId);
-    if (!found) return;
-    tests = [found];
-    activeIdx = 0;
-    state.timerSecondsLeft = (found.durationMinutes || 20) * 60;
-    renderSub(false);
+  window._ieltsSelectOpt = (fullQKey, optCode) => {
+    userAnswers[fullQKey] = optCode;
+    renderCurrentSubTest();
   };
 
-  window._ieltsOpt = (k, v, maxSelect = 1) => {
-    if (maxSelect > 1) {
-      let arr = Array.isArray(userAnswers[k]) ? [...userAnswers[k]] : (userAnswers[k] ? [userAnswers[k]] : []);
-      if (arr.includes(v)) {
-        arr = arr.filter(item => item !== v);
-      } else {
-        if (arr.length >= maxSelect) arr.shift();
-        arr.push(v);
-      }
-      userAnswers[k] = arr;
-
-      document.querySelectorAll(`.option-row[data-qkey="${CSS.escape(k)}"]`).forEach((el) => {
-        el.classList.toggle('selected', arr.includes(el.dataset.optcode));
-      });
-
-      const badge = document.getElementById(`qcount_${k}`);
-      if (badge) badge.textContent = `${maxSelect} ta variant tanlang (${arr.length}/${maxSelect})`;
-    } else {
-      userAnswers[k] = v;
-      document.querySelectorAll(`.option-row[data-qkey="${CSS.escape(k)}"]`).forEach((el) => {
-        el.classList.toggle('selected', el.dataset.optcode === v);
-      });
+  window._playTtsTranscript = () => {
+    const t = tests[activeIdx];
+    if (!window.speechSynthesis) {
+      alert('Brauzeringiz ovozli sintezni qo‘llab-quvvatlamaydi.');
+      return;
     }
-  };
-
-  window._speakExaminerPrompt = (tid) => {
-    const t = tests.find(x => x.id === tid);
-    if (!t || !window.speechSynthesis) return;
     window.speechSynthesis.cancel();
-    const qTexts = (t.questions || []).map(q => q.prompt || q.question || '').join('. ');
-    const utter = new SpeechSynthesisUtterance(`${t.prompt || ''}. ${qTexts}`);
-    utter.lang = 'en-US';
+    const utter = new SpeechSynthesisUtterance(t.transcript || 'Listening audio sample.');
+    utter.lang = 'en-GB';
     utter.rate = 0.95;
     window.speechSynthesis.speak(utter);
   };
 
-  window._startSpeakingRecord = async (tid) => {
-    const startBtn = document.getElementById('startRecBtn');
-    const stopBtn = document.getElementById('stopRecBtn');
-    const statusBadge = document.getElementById('recStatusBadge');
-    const transcriptArea = document.getElementById('speakingTranscriptArea');
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioChunks = [];
-      activeMediaRecorder = new MediaRecorder(stream);
-
-      activeMediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunks.push(e.data);
-      };
-
-      activeMediaRecorder.onstop = () => {
-        const blob = new Blob(audioChunks, { type: 'audio/webm' });
-        window._speakingAudioUrls[tid] = URL.createObjectURL(blob);
-        stream.getTracks().forEach(track => track.stop());
-        if (!window._skipSpeakingRerender) renderSub(true);
-      };
-
-      window._skipSpeakingRerender = false;
-      activeMediaRecorder.start();
-    } catch (err) {
-      alert('Mikrofonga ruxsat berilmadi yoki mikrofon topilmadi: ' + err.message);
+  window._toggleSpeechRecognition = () => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      alert('Ushbu brauzerda ovozni matnga aylantirish mavjud emas. Javobni matn maydoniga yozishingiz mumkin.');
       return;
     }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      activeRecognition = new SpeechRecognition();
-      activeRecognition.lang = 'en-US';
-      activeRecognition.continuous = true;
-      activeRecognition.interimResults = true;
-
-      let finalTranscript = userEssays[tid] ? userEssays[tid] + ' ' : '';
-
-      activeRecognition.onresult = (event) => {
-        let interim = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const piece = event.results[i][0].transcript;
-          if (event.results[i].isFinal) {
-            finalTranscript += piece + ' ';
-          } else {
-            interim += piece;
-          }
-        }
-        userEssays[tid] = (finalTranscript + interim).trim();
-        if (transcriptArea) transcriptArea.value = userEssays[tid];
-      };
-
-      activeRecognition.onerror = () => {};
-      activeRecognition.start();
-    }
-
-    if (startBtn) startBtn.classList.add('hidden');
-    if (stopBtn) stopBtn.classList.remove('hidden');
-    if (statusBadge) {
-      statusBadge.textContent = '🔴 Yozilmoqda... Ingliz tilida gapiring';
-      statusBadge.style.color = 'var(--danger)';
-    }
+    const statusEl = document.getElementById('micStatusLabel');
+    const area = document.getElementById('speakingTranscriptArea');
+    const recognition = new SpeechRec();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    statusEl.textContent = '🔴 Eshitilmoqda... Gapiring';
+    recognition.onresult = (event) => {
+      const spoken = event.results[0][0].transcript;
+      area.value = (area.value ? area.value + ' ' : '') + spoken;
+      userEssays[tests[activeIdx].id] = area.value;
+      statusEl.textContent = '✅ Matnga qo‘shildi';
+    };
+    recognition.onerror = () => {
+      statusEl.textContent = '⚠️ Mikrofon xatoligi';
+    };
+    recognition.start();
   };
 
-  window._stopSpeakingRecord = (silent = false) => {
-    window._skipSpeakingRerender = silent;
-    if (activeRecognition) {
-      try { activeRecognition.stop(); } catch (e) {}
-      activeRecognition = null;
-    }
-    if (activeMediaRecorder && activeMediaRecorder.state !== 'inactive') {
-      try { activeMediaRecorder.stop(); } catch (e) {}
-    }
-  };
-
-  window._evalSpeaking = async (tid) => {
-    window._stopSpeakingRecord(true);
-    const t = tests.find(x => x.id === tid);
-    const transcript = (userEssays[tid] || '').trim();
-    if (!transcript) {
-      alert('Avval ovozli javob bering yoki matn kiriting.');
-      return;
-    }
-
-    const btn = document.getElementById('evalSpeakingBtn');
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = '⏳ AI Examiner tekshirmoqda...';
-    }
-
-    const qTexts = (t.questions || []).map(q => q.prompt || q.question || '').join(' | ');
-    const fullPrompt = `${t.prompt || ''} ${qTexts ? 'Questions: ' + qTexts : ''}`.trim();
-
-    try {
-      const res = await apiFetch('/api/ai/evaluate-speaking', {
-        method: 'POST',
-        body: JSON.stringify({
-          part: t.part,
-          prompt: fullPrompt,
-          transcript
-        })
-      });
-      aiEvaluations[tid] = res.evaluation;
-      renderSub(true);
-    } catch (e) {
-      alert(e.message);
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = '🤖 AI Examiner orqali baholash';
-      }
-    }
-  };
-
-  window._evalWriting = async (tid) => {
-    const t = tests.find(x => x.id === tid);
-    const text = userEssays[tid] || '';
+  window._evaluateCurrentWriting = async () => {
+    const t = tests[activeIdx];
+    const text = (userEssays[t.id] || '').trim();
+    const btn = document.getElementById('evalWritingBtn');
+    const out = document.getElementById('writingAiOutput');
+    btn.disabled = true;
+    btn.textContent = '⏳ Gemini 3 Flash baholamoqda...';
     try {
       const res = await apiFetch('/api/ai/evaluate-writing', {
         method: 'POST',
         body: JSON.stringify({ taskType: t.part, prompt: t.prompt, responseText: text })
       });
-      aiEvaluations[tid] = res.evaluation;
-      renderSub(true);
-    } catch (e) {
-      alert(e.message);
+      aiEvaluations[t.id] = res.evaluation;
+      out.innerHTML = renderAiEvalHtml(res.evaluation);
+    } catch (err) {
+      out.innerHTML = `<p style="color: var(--danger); margin-top: 10px;">${escapeHtml(err.message)}</p>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🤖 AI Assistent bilan baholash';
     }
   };
 
-  window._finishIelts = async () => {
-    clearActiveTimer();
-    exitExamMode();
+  window._evaluateCurrentSpeaking = async () => {
+    const t = tests[activeIdx];
+    const transcript = (userEssays[t.id] || '').trim();
+    const btn = document.getElementById('evalSpeakingBtn');
+    const out = document.getElementById('speakingAiOutput');
+    btn.disabled = true;
+    btn.textContent = '⏳ Gemini 3 Flash baholamoqda...';
+    try {
+      const res = await apiFetch('/api/ai/evaluate-speaking', {
+        method: 'POST',
+        body: JSON.stringify({ part: t.part, prompt: t.prompt, transcript })
+      });
+      aiEvaluations[t.id] = res.evaluation;
+      out.innerHTML = renderAiEvalHtml(res.evaluation);
+    } catch (err) {
+      out.innerHTML = `<p style="color: var(--danger); margin-top: 10px;">${escapeHtml(err.message)}</p>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🤖 AI Assistent Speaking Baholash';
+    }
+  };
 
+  window._finishIeltsSession = async (autoSubmitted = false) => {
+    clearActiveTimer();
     let totalQ = 0;
     let correctQ = 0;
-    const details = [];
+    const reviewLines = [];
 
-    tests.forEach(item => {
-      if (item.section === 'Speaking' || item.section === 'Writing') return;
-      (item.questions || []).forEach((q, idx) => {
-        const fullKey = `${item.id}_${q.id || idx + 1}`;
-        const rawUserVal = userAnswers[fullKey];
-        const rawCorrect = Array.isArray(q.answer) ? q.answer.join(', ') : String(q.answer || '').trim();
-
-        if (!rawCorrect) return;
-        totalQ++;
-
-        const userArr = Array.isArray(rawUserVal)
-          ? rawUserVal.map(x => String(x).trim().toLowerCase()).filter(Boolean)
-          : (rawUserVal ? [String(rawUserVal).trim().toLowerCase()] : []);
-
-        const correctParts = rawCorrect
-          .split(/\s*[,/&]\s*|\s+and\s+/i)
-          .map(x => extractOptCode(x).toLowerCase())
-          .filter(Boolean);
-
-        let isCorrect = false;
-        if (userArr.length > 0) {
-          if (correctParts.length > 1) {
-            isCorrect = userArr.length === correctParts.length && correctParts.every(cp => userArr.includes(cp));
-          } else {
-            const normCorrect = rawCorrect.toLowerCase();
-            const singleCode = correctParts[0] || normCorrect;
-            isCorrect = userArr.includes(singleCode) || userArr.includes(normCorrect);
-          }
-        }
-
-        if (isCorrect) correctQ++;
-
-        details.push({
-          prompt: q.prompt || q.question || `Savol ${idx + 1}`,
-          userAnswer: Array.isArray(rawUserVal) ? rawUserVal.join(', ') : String(rawUserVal || '').trim(),
-          correctAnswer: rawCorrect,
-          explanation: q.explanation || '',
-          isCorrect
+    tests.forEach((t) => {
+      if (t.questions && t.questions.length > 0) {
+        t.questions.forEach((q) => {
+          totalQ++;
+          const key = `${t.id}_${q.id}`;
+          const chosen = userAnswers[key] || 'Belgilanmagan';
+          const isOk = chosen.toUpperCase() === String(q.answer).toUpperCase();
+          if (isOk) correctQ++;
+          reviewLines.push(
+            `${t.part} | ${q.prompt}\nSizning javob: ${chosen} | To‘g‘ri javob: ${q.answer} (${isOk ? 'To‘g‘ri' : 'Xato'})\nIzoh: ${q.explanation || ''}`
+          );
         });
-      });
+      }
+      if (aiEvaluations[t.id]) {
+        const ev = aiEvaluations[t.id];
+        reviewLines.push(`${t.part} AI Band: ${ev.overallBand}\nXulosa: ${ev.summaryUz}`);
+      }
     });
 
-    const wrongQ = totalQ - correctQ;
-    const lastEval = aiEvaluations[tests[activeIdx]?.id];
-    const scoreText = totalQ > 0
-      ? `${correctQ} / ${totalQ} (${wrongQ} xato)`
-      : (lastEval?.overallBand ? `Band ${lastEval.overallBand}` : 'Yakunlandi');
+    let scoreDisplay = '';
+    const evalKeys = Object.keys(aiEvaluations);
+    if (totalQ > 0) {
+      const ratio = correctQ / totalQ;
+      const estBand = (Math.round((4.0 + ratio * 5.0) * 2) / 2).toFixed(1);
+      scoreDisplay = `Band ${estBand} (${correctQ}/${totalQ})`;
+    } else if (evalKeys.length > 0) {
+      const avgBand =
+        evalKeys.reduce((acc, k) => acc + Number(aiEvaluations[k].overallBand || 6.0), 0) /
+        evalKeys.length;
+      scoreDisplay = `AI Band ${(Math.round(avgBand * 2) / 2).toFixed(1)}`;
+    } else {
+      scoreDisplay = 'Yakunlandi';
+    }
 
-    const uniqueSections = [...new Set(tests.map(x => x.section))];
-    const savedSection = uniqueSections.length > 1 ? 'Full Mock' : tests[0].section;
-    const savedPart = uniqueSections.length > 1 ? uniqueSections.join(' + ') : tests[0].part;
+    const feedbackText = reviewLines.join('\n\n------------------------\n\n');
 
     try {
       await apiFetch('/api/history', {
         method: 'POST',
         body: JSON.stringify({
           exam: 'IELTS',
-          section: savedSection,
-          part: savedPart,
+          section: tests.length === 1 ? tests[0].section : 'Mixed / Full',
+          part: tests.length === 1 ? tests[0].part : `${tests.length} qism`,
           mode,
-          title: uniqueSections.length > 1 ? title : (tests[0].title || title),
-          scoreDisplay: scoreText,
-          feedback: lastEval?.summaryUz || '',
-          durationSeconds: state.timerElapsed
+          title,
+          scoreDisplay,
+          rawScore: correctQ,
+          totalQuestions: totalQ,
+          durationSeconds: state.timerElapsed,
+          feedback: feedbackText
         })
       });
       await refreshAllData();
-    } catch (e) {}
-
-    renderIeltsOverview();
-
-    if (totalQ > 0) {
-      showTestResultModal({
-        title: uniqueSections.length > 1 ? title : (tests[0].title || title),
-        total: totalQ,
-        correct: correctQ,
-        wrong: wrongQ,
-        details
-      });
+    } catch (e) {
+      console.error('History save failed:', e);
     }
+
+    root.innerHTML = `
+      <div class="card">
+        <span class="exam-tag tag-ielts">${autoSubmitted ? 'Vaqt tugadi — Avtomatik yakunlandi' : 'Natija Saqlandi'}</span>
+        <h2 style="font-size: 1.5rem; font-weight: 800; margin: 8px 0;">${escapeHtml(title)}</h2>
+        <div style="font-size: 1.8rem; font-weight: 900; color: var(--accent-primary); margin: 12px 0;">${escapeHtml(scoreDisplay)}</div>
+        <div style="white-space: pre-wrap; background: var(--bg-subtle); padding: 16px; border-radius: 8px; font-size: 0.9rem; line-height: 1.6; max-height: 420px; overflow-y: auto; margin-bottom: 16px;">${escapeHtml(feedbackText || 'Javoblar saqlandi.')}</div>
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-primary" onclick="renderIeltsHistoryView()">IELTS Tarixini Ko‘rish</button>
+          <button class="btn btn-outline" onclick="renderIeltsOverview()">Bosh sahifaga qaytish</button>
+        </div>
+      </div>
+    `;
   };
 
-  renderSub(false);
+  renderCurrentSubTest();
+
   state.activeTimer = setInterval(() => {
     state.timerSecondsLeft--;
     state.timerElapsed++;
-    const cl = document.getElementById('sessionClock');
-    if (cl) cl.textContent = formatClock(state.timerSecondsLeft);
-    if (state.timerSecondsLeft <= 0) window._finishIelts();
+    const clockEl = document.getElementById('ieltsSessionClock');
+    if (clockEl) {
+      clockEl.textContent = formatClock(state.timerSecondsLeft);
+      if (state.timerSecondsLeft <= 60) clockEl.classList.add('urgent');
+    }
+    if (state.timerSecondsLeft <= 0) {
+      window._finishIeltsSession(true);
+    }
   }, 1000);
 }
 
 function renderAiEvalHtml(ev) {
+  const isWriting = ev.taskAchievement !== undefined;
+  const subBoxes = isWriting
+    ? `
+      <div class="band-box"><div class="val">${ev.overallBand}</div><div class="lbl">Overall Band</div></div>
+      <div class="band-box"><div class="val">${ev.taskAchievement}</div><div class="lbl">Task Achievement</div></div>
+      <div class="band-box"><div class="val">${ev.coherenceCohesion}</div><div class="lbl">Coherence</div></div>
+      <div class="band-box"><div class="val">${ev.lexicalResource}</div><div class="lbl">Lexical</div></div>
+      <div class="band-box"><div class="val">${ev.grammaticalRange}</div><div class="lbl">Grammar</div></div>
+    `
+    : `
+      <div class="band-box"><div class="val">${ev.overallBand}</div><div class="lbl">Overall Band</div></div>
+      <div class="band-box"><div class="val">${ev.fluencyCoherence}</div><div class="lbl">Fluency</div></div>
+      <div class="band-box"><div class="val">${ev.lexicalResource}</div><div class="lbl">Lexical</div></div>
+      <div class="band-box"><div class="val">${ev.grammaticalRange}</div><div class="lbl">Grammar</div></div>
+      <div class="band-box"><div class="val">${ev.pronunciation}</div><div class="lbl">Pronunciation</div></div>
+    `;
+
+  const strengths = (ev.strengths || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('');
+  const improvements = (ev.improvements || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('');
+  const sampleText = ev.sampleUpgrade || ev.band8Sample || '';
+
   return `
     <div class="ai-report">
-      <div style="font-weight: 800; color: var(--accent-primary); margin-bottom: 6px;">AI Bahosi: Band ${escapeHtml(ev.overallBand)}</div>
-      <p style="white-space: pre-line;">${escapeHtml(ev.summaryUz)}</p>
+      <div style="font-weight: 800; color: var(--accent-primary); margin-bottom: 6px;">🤖 Gemini 3 Flash AI Examiner Tahlili</div>
+      <div class="band-grid">${subBoxes}</div>
+      <p style="font-size: 0.92rem; margin-bottom: 10px;">${escapeHtml(ev.summaryUz || '')}</p>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 0.86rem; margin-bottom: 10px;">
+        <div><strong>Kuchli tomonlar:</strong><ul style="padding-left: 18px; margin-top: 4px;">${strengths}</ul></div>
+        <div><strong>Tavsiyalar:</strong><ul style="padding-left: 18px; margin-top: 4px;">${improvements}</ul></div>
+      </div>
+      ${
+        sampleText
+          ? `<div style="background: var(--bg-surface); padding: 10px; border-radius: 6px; font-size: 0.85rem;"><strong>Band 8.5 Namuna:</strong><br/><em>${escapeHtml(sampleText)}</em></div>`
+          : ''
+      }
     </div>
   `;
 }
 
-function renderAiSpeakingEvalHtml(ev) {
-  const sampleText = ev.band8Sample || ev.improvedSample || '';
-  return `
-    <div class="ai-report">
-      <div style="font-size: 1.15rem; font-weight: 800; color: var(--accent-primary); margin-bottom: 10px;">
-        🎙️ IELTS Speaking AI Bahosi: Band ${escapeHtml(ev.overallBand)}
-      </div>
-      <div class="band-grid">
-        <div class="band-box"><div class="val">${escapeHtml(ev.fluencyCoherence ?? ev.fluency ?? ev.overallBand)}</div><div class="lbl">Fluency &amp; Coherence</div></div>
-        <div class="band-box"><div class="val">${escapeHtml(ev.lexicalResource ?? ev.lexical ?? ev.overallBand)}</div><div class="lbl">Lexical Resource</div></div>
-        <div class="band-box"><div class="val">${escapeHtml(ev.grammaticalRange ?? ev.grammar ?? ev.overallBand)}</div><div class="lbl">Grammar</div></div>
-        <div class="band-box"><div class="val">${escapeHtml(ev.pronunciation ?? ev.overallBand)}</div><div class="lbl">Pronunciation</div></div>
-      </div>
-      <p style="white-space: pre-line; margin-top: 10px;">${escapeHtml(ev.summaryUz || '')}</p>
-      ${sampleText ? `
-        <div style="margin-top: 12px; padding: 12px; background: var(--bg-surface); border-radius: 6px; border: 1px solid var(--border-color);">
-          <strong style="font-size: 0.85rem; color: var(--success);">✨ Band 8.5+ Namuna javob:</strong>
-          <p style="font-size: 0.9rem; margin-top: 4px; font-style: italic;">"${escapeHtml(sampleText)}"</p>
-        </div>
-      ` : ''}
-    </div>
-  `;
-}
-
-// ==================== SAT BLUEBOOK & DESMOS ====================
+// ==================== DIGITAL SAT (BLUEBOOK) WORKSPACE ====================
 function renderSatOverview() {
-  const satTests = state.tests.filter(t => t.exam === 'SAT');
+  clearActiveTimer();
+  const satHist = state.history.filter((h) => h.exam === 'SAT');
   document.getElementById('satWorkspaceContent').innerHTML = `
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-        <div>
-          <span class="exam-tag tag-sat">Digital SAT</span>
-          <h1 style="font-size: 1.55rem; font-weight: 800;">Barcha SAT Modullari</h1>
-        </div>
-        <button class="btn btn-sat" onclick="openSatStrictMockHub()">SAT Strict Mock</button>
+      <span class="exam-tag tag-sat">College Board Bluebook Interface</span>
+      <h1 style="font-size: 1.6rem; font-weight: 800; margin-bottom: 8px;">Digital SAT Bluebook Simulyatori</h1>
+      <p style="color: var(--text-secondary); margin-bottom: 18px;">
+        Reading &amp; Writing (Module 1 &amp; 2 — 32 daqiqadan) va Math (Module 1 &amp; 2 — 35 daqiqadan) bo‘limlari. Ichki ilmiy kalkulyator, formulalar jadvali va javoblarni istisno qilish (Option Eliminator) vositalari bilan.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+        <button class="btn btn-sat" onclick="openSatStrictMockHub()">⏱️ SAT Strict Mock Boshlash</button>
+        <button class="btn btn-outline" onclick="openSatMixedPracticeBuilder()">🧩 SAT Mixed Practise</button>
       </div>
-      ${buildTestCardsGridHtml(satTests, 'SAT')}
+    </div>
+
+    <div class="card">
+      <h3 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 12px;">SAT Imtihonlar Tarixi</h3>
+      ${buildHistoryTableHtml(satHist.slice(0, 8), 'Hali SAT bo‘limidan test ishlanmagan.')}
     </div>
   `;
 }
 
 function renderSatHistoryView() {
-  document.getElementById('satWorkspaceContent').innerHTML = `<div class="card"><h2>SAT Tarixi</h2>${buildHistoryTableHtml(state.history.filter(h => h.exam === 'SAT'))}</div>`;
+  clearActiveTimer();
+  const satHist = state.history.filter((h) => h.exam === 'SAT');
+  document.getElementById('satWorkspaceContent').innerHTML = `
+    <div class="card">
+      <h2 style="font-size: 1.35rem; font-weight: 800; margin-bottom: 6px;">Digital SAT Natijalar Tarixi</h2>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 16px;">Barcha topshirilgan SAT modullari va umumiy mock imtihonlari sanasi bilan.</p>
+      ${buildHistoryTableHtml(satHist, 'SAT tarixi bo‘sh.')}
+    </div>
+  `;
 }
 
 function openSatStrictMockHub() {
+  clearActiveTimer();
   document.getElementById('satWorkspaceContent').innerHTML = `
     <div class="card">
-      <span class="strict-badge">SAT Mock</span>
-      <h2>Digital SAT Strict Mock</h2>
-      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:12px;">
-        <button class="btn btn-sat" onclick="startSatStrictSection('Reading & Writing', 64)">R&amp;W Strict Mock (64m)</button>
-        <button class="btn btn-sat" onclick="startSatStrictSection('Math', 70)">Math Strict Mock (70m)</button>
+      <span class="strict-badge">Bluebook Strict Timer</span>
+      <h2 style="font-size: 1.45rem; font-weight: 800; margin: 8px 0;">Digital SAT Strict Mock</h2>
+      <p style="color: var(--text-secondary); margin-bottom: 20px;">
+        Haqiqiy Bluebook standartidagi vaqt cheklovi: Reading &amp; Writing har bir modul uchun 32 daqiqa, Math har bir modul uchun 35 daqiqa.
+      </p>
+      <div class="exam-grid">
+        <div class="card" style="margin:0;">
+          <h3>📚 Reading &amp; Writing Strict Mock</h3>
+          <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 8px 0 14px;">Module 1 + Module 2 | 64 daqiqa strict | 200–800 shkala</p>
+          <button class="btn btn-sat" onclick="startSatStrictSection('Reading & Writing', 64)">Boshlash (64 min)</button>
+        </div>
+        <div class="card" style="margin:0;">
+          <h3>📐 Math Strict Mock</h3>
+          <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 8px 0 14px;">Module 1 + Module 2 | 70 daqiqa strict | 200–800 shkala</p>
+          <button class="btn btn-sat" onclick="startSatStrictSection('Math', 70)">Boshlash (70 min)</button>
+        </div>
       </div>
     </div>
   `;
@@ -1242,158 +1021,242 @@ function openSatStrictMockHub() {
 function startSatStrictSection(section, minutes) {
   const mods = state.tests.filter((t) => t.exam === 'SAT' && t.section === section);
   if (mods.length === 0) {
-    alert('Modullar topilmadi.');
+    alert(`${section} uchun savollar topilmadi.`);
     return;
   }
-  const questions = mods.flatMap(m => m.questions || []);
-  launchBluebookEngine({ mode: 'Strict Mock', section, part: 'Full', title: `SAT ${section} Mock`, questions, minutes });
+  const combinedQuestions = mods.flatMap((m) =>
+    (m.questions || []).map((q) => ({ ...q, _moduleLabel: m.part }))
+  );
+  launchBluebookEngine({
+    mode: 'Strict Mock',
+    section,
+    part: 'Full Section',
+    title: `Digital SAT ${section} Strict Mock`,
+    questions: combinedQuestions,
+    minutes,
+    strict: true
+  });
 }
 
-function startSatModule(section, part) {
-  const matched = state.tests.filter(t => t.exam === 'SAT' && t.section === section && t.part === part);
-  if (matched.length === 0) {
-    alert('Modul topilmadi.');
+function startSatModule(section, part, strict = false) {
+  const mod = state.tests.find(
+    (t) => t.exam === 'SAT' && t.section === section && t.part === part
+  );
+  if (!mod) {
+    alert(`${section} ${part} topilmadi.`);
     return;
   }
+  launchBluebookEngine({
+    mode: strict ? 'Strict Mock' : 'Practice',
+    section,
+    part,
+    title: mod.title,
+    questions: mod.questions || [],
+    minutes: mod.durationMinutes || (section === 'Math' ? 35 : 32),
+    strict
+  });
+}
+
+function openSatMixedPracticeBuilder() {
+  clearActiveTimer();
+  const satTests = state.tests.filter((t) => t.exam === 'SAT');
+  const checks = satTests
+    .map(
+      (t) => `
+      <label class="option-row" style="justify-content: flex-start; gap: 12px;">
+        <input type="checkbox" class="mixed-sat-cb" value="${escapeHtml(t.id)}" checked />
+        <div><strong>${escapeHtml(t.section)} — ${escapeHtml(t.part)}</strong>: ${escapeHtml(t.title)}</div>
+      </label>
+    `
+    )
+    .join('');
+
   document.getElementById('satWorkspaceContent').innerHTML = `
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div>
-          <span class="exam-tag tag-sat">SAT ${escapeHtml(section)}</span>
-          <h2 style="font-size: 1.4rem; font-weight: 800;">${escapeHtml(section)} — ${escapeHtml(part)}</h2>
-        </div>
-        <button class="btn btn-outline btn-sm" onclick="renderSatOverview()">← Barcha modullar</button>
-      </div>
-      ${buildTestCardsGridHtml(matched, 'SAT')}
+      <span class="practice-badge">SAT Mixed Practise</span>
+      <h2 style="font-size: 1.4rem; font-weight: 800; margin: 8px 0;">Digital SAT Aralash Mashg‘ulot</h2>
+      <p style="color: var(--text-secondary); margin-bottom: 16px;">Reading &amp; Writing va Math modullarini aralashtirib ishlang.</p>
+      <div style="margin-bottom: 18px;">${checks}</div>
+      <button class="btn btn-sat" onclick="startSelectedSatMixed()">Tanlangan modullarni boshlash</button>
     </div>
   `;
 }
 
-function openSatMixedPracticeBuilder() {
-  const checkboxes = state.tests.filter(t => t.exam === 'SAT').map(t => `
-    <label class="option-row"><input type="checkbox" class="mixed-sat-cb" value="${t.id}" checked /> ${escapeHtml(t.section)} — ${escapeHtml(t.part)}</label>
-  `).join('');
-  document.getElementById('satWorkspaceContent').innerHTML = `
-    <div class="card"><h2>SAT Mixed Practise</h2>${checkboxes}<button class="btn btn-sat" style="margin-top:14px;" onclick="startSelectedSatMixed()">Boshlash</button></div>
-  `;
-}
-
 function startSelectedSatMixed() {
-  const ids = Array.from(document.querySelectorAll('.mixed-sat-cb:checked')).map(el => el.value);
-  const mods = state.tests.filter(t => ids.includes(t.id));
-  const questions = mods.flatMap(m => m.questions || []);
-  if (questions.length === 0) return;
-  launchBluebookEngine({ mode: 'Practice', section: 'SAT Mixed', part: 'Custom', title: 'SAT Mixed Practice', questions, minutes: 40 });
+  const ids = Array.from(document.querySelectorAll('.mixed-sat-cb:checked')).map((el) => el.value);
+  if (ids.length === 0) {
+    alert('Kamida bitta modulni tanlang.');
+    return;
+  }
+  const mods = state.tests.filter((t) => ids.includes(t.id));
+  const questions = mods.flatMap((m) =>
+    (m.questions || []).map((q) => ({ ...q, _moduleLabel: `${m.section} ${m.part}` }))
+  );
+  const totalMins = mods.reduce((acc, m) => acc + (m.durationMinutes || 32), 0);
+  launchBluebookEngine({
+    mode: 'Practice',
+    section: 'Mixed SAT',
+    part: `${mods.length} modul`,
+    title: `Digital SAT Mixed Practice (${mods.length} modul)`,
+    questions,
+    minutes: totalMins,
+    strict: false
+  });
 }
 
-function launchBluebookEngine({ mode, section, part, title, questions, minutes }) {
+// Bluebook Interactive Exam Engine
+function launchBluebookEngine({ mode, section, part, title, questions, minutes, strict }) {
   clearActiveTimer();
-  enterExamMode();
   const root = document.getElementById('satWorkspaceContent');
+  if (!questions || questions.length === 0) {
+    root.innerHTML = `<div class="card"><p>Ushbu modulda savollar mavjud emas.</p></div>`;
+    return;
+  }
+
   let qIdx = 0;
+  let timerHidden = false;
   const answers = {};
+  const eliminated = {}; // qIdx -> Set of option codes
+  const flagged = new Set();
 
   state.timerSecondsLeft = minutes * 60;
   state.timerElapsed = 0;
 
-  function renderBB() {
+  function renderBluebook() {
     const q = questions[qIdx];
-    const hasOptions = Array.isArray(q.options) && q.options.length > 0;
-    const promptText = q.prompt || q.question || '';
+    const elimSet = eliminated[qIdx] || new Set();
+    const isFlagged = flagged.has(qIdx);
 
-    const answerAreaHtml = hasOptions
-      ? q.options.map(opt => {
-          const code = extractOptCode(opt);
-          return `<div class="option-row ${answers[qIdx] === code ? 'selected' : ''}" data-bbcode="${escapeHtml(code)}" onclick="window._bbChoose('${escapeHtml(code)}')"><span>${escapeHtml(opt)}</span></div>`;
-        }).join('')
-      : `<input type="text" class="input" id="bbGridInput" value="${escapeHtml(answers[qIdx] || '')}" placeholder="Javobingizni kiriting..." style="max-width: 280px;" />`;
+    const optsHtml = (q.options || [])
+      .map((opt) => {
+        const code = opt.includes('.') ? opt.split('.')[0].trim() : opt.trim();
+        const isSel = answers[qIdx] === code;
+        const isElim = elimSet.has(code);
+        return `
+          <div class="option-row ${isSel ? 'selected' : ''} ${isElim ? 'eliminated' : ''}" onclick="window._bbChoose('${escapeHtml(code)}')">
+            <span>${escapeHtml(opt)}</span>
+            <button type="button" class="elim-btn" onclick="event.stopPropagation(); window._bbToggleElim('${escapeHtml(code)}')" title="Javobni chizib tashlash">
+              ${isElim ? 'Tiklash' : 'ABC̶'}
+            </button>
+          </div>
+        `;
+      })
+      .join('');
 
-    const navPills = questions.map((_, i) => `<button class="q-pill ${i === qIdx ? 'current' : ''} ${answers[i] ? 'answered' : ''}" data-pillidx="${i}" onclick="window._bbJump(${i})">${i + 1}</button>`).join('');
+    const navPills = questions
+      .map((_, idx) => {
+        const cls = [
+          'q-pill',
+          idx === qIdx ? 'current' : '',
+          answers[idx] ? 'answered' : '',
+          flagged.has(idx) ? 'flagged' : ''
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `<button type="button" class="${cls}" onclick="window._bbJump(${idx})">${idx + 1}</button>`;
+      })
+      .join('');
 
     root.innerHTML = `
       <div class="bluebook-shell">
         <div class="bluebook-header">
-          <div style="display:flex; align-items:center; gap:14px;">
-            <button type="button" class="bb-tool-btn" onclick="navigateTo('hub')">← Bosh sahifa</button>
-            <div>
-              <div style="font-size: 0.78rem; color: #94a3b8; font-weight: 700;">${escapeHtml(mode)} • ${escapeHtml(section)}</div>
-              <div style="font-size: 1.05rem; font-weight: 800;">${escapeHtml(title)}</div>
+          <div>
+            <div style="font-size: 0.78rem; color: #94a3b8; font-weight: 700;">${escapeHtml(mode.toUpperCase())} • ${escapeHtml(section)}</div>
+            <div style="font-size: 1.05rem; font-weight: 800;">${escapeHtml(title)}</div>
+          </div>
+
+          <div style="text-align: center;">
+            <div id="bbTimerDisplay" style="font-family: var(--font-mono); font-size: 1.35rem; font-weight: 800; ${timerHidden ? 'visibility: hidden;' : ''}">
+              ${formatClock(state.timerSecondsLeft)}
             </div>
+            <button type="button" class="bb-tool-btn" style="padding: 2px 8px; font-size: 0.72rem; margin-top: 2px;" onclick="window._bbToggleTimerHide()">
+              ${timerHidden ? 'Taymerni ko‘rsatish' : 'Yashirish'}
+            </button>
           </div>
-          <div style="font-family: var(--font-mono); font-size: 1.35rem; font-weight: 800;" id="bbTimer">${formatClock(state.timerSecondsLeft)}</div>
+
           <div class="bluebook-tools">
-            <button type="button" class="bb-tool-btn" onclick="window._openDesmosCalculator()">🧮 Desmos Kalkulyator</button>
+            <button type="button" class="bb-tool-btn" onclick="window._openSatCalculator()">🧮 Kalkulyator</button>
+            <button type="button" class="bb-tool-btn" onclick="window._openSatReference()">📐 Formulalar (Reference)</button>
           </div>
         </div>
+
         <div class="bluebook-body">
-          <div class="bb-pane-left"><p>${escapeHtml(q.passage || '')}</p></div>
+          <div class="bb-pane-left">
+            ${q._moduleLabel ? `<div style="font-family: var(--font-sans); font-size: 0.78rem; font-weight: 700; color: var(--accent-sat); margin-bottom: 8px;">${escapeHtml(q._moduleLabel)}</div>` : ''}
+            <div style="white-space: pre-wrap;">${escapeHtml(q.passage || 'Berilgan shart asosida savolni yeching.')}</div>
+          </div>
+
           <div class="bb-pane-right">
-            <div style="font-weight: 700; margin-bottom: 14px;">${escapeHtml(promptText)}</div>
-            <div>${answerAreaHtml}</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; background: var(--bg-subtle); padding: 8px 12px; border-radius: 6px; margin-bottom: 14px;">
+              <strong>Savol ${qIdx + 1} / ${questions.length}</strong>
+              <button type="button" class="btn btn-outline btn-sm" onclick="window._bbToggleFlag()">
+                ${isFlagged ? '🚩 Belgilangan' : '🏳️ Ko‘rib chiqish uchun belgilash'}
+              </button>
+            </div>
+            <div style="font-weight: 700; font-size: 1.02rem; margin-bottom: 14px;">${escapeHtml(q.prompt)}</div>
+            <div>${optsHtml}</div>
           </div>
         </div>
+
         <div class="bluebook-footer">
           <div class="q-nav-pills">${navPills}</div>
-          <div>
-            ${qIdx < questions.length - 1 ? `<button class="btn btn-sat" onclick="window._bbJump(${qIdx + 1})">Keyingi →</button>` : `<button class="btn btn-primary" onclick="window._finishBB()">Yakunlash</button>`}
+          <div style="display: flex; gap: 10px;">
+            <button type="button" class="btn btn-outline" ${qIdx === 0 ? 'disabled' : ''} onclick="window._bbJump(${qIdx - 1})">← Orqaga</button>
+            ${
+              qIdx < questions.length - 1
+                ? `<button type="button" class="btn btn-sat" onclick="window._bbJump(${qIdx + 1})">Keyingi →</button>`
+                : `<button type="button" class="btn btn-primary" onclick="window._finishBluebook(false)">Imtihonni Yakunlash</button>`
+            }
           </div>
         </div>
       </div>
     `;
-
-    const gridInp = document.getElementById('bbGridInput');
-    if (gridInp) {
-      gridInp.addEventListener('input', (e) => {
-        answers[qIdx] = e.target.value;
-      });
-    }
   }
 
-  window._bbChoose = (c) => {
-    answers[qIdx] = c;
-    document.querySelectorAll('.bb-pane-right .option-row').forEach((el) => {
-      el.classList.toggle('selected', el.dataset.bbcode === c);
-    });
-    const pill = document.querySelector(`.q-pill[data-pillidx="${qIdx}"]`);
-    if (pill) pill.classList.add('answered');
-  };
-  window._bbJump = (i) => {
-    qIdx = i;
-    renderBB();
+  window._bbChoose = (code) => {
+    answers[qIdx] = code;
+    renderBluebook();
   };
 
-  window._finishBB = async () => {
+  window._bbToggleElim = (code) => {
+    if (!eliminated[qIdx]) eliminated[qIdx] = new Set();
+    if (eliminated[qIdx].has(code)) eliminated[qIdx].delete(code);
+    else eliminated[qIdx].add(code);
+    renderBluebook();
+  };
+
+  window._bbToggleFlag = () => {
+    if (flagged.has(qIdx)) flagged.delete(qIdx);
+    else flagged.add(qIdx);
+    renderBluebook();
+  };
+
+  window._bbJump = (idx) => {
+    if (idx >= 0 && idx < questions.length) {
+      qIdx = idx;
+      renderBluebook();
+    }
+  };
+
+  window._bbToggleTimerHide = () => {
+    timerHidden = !timerHidden;
+    renderBluebook();
+  };
+
+  window._finishBluebook = async (autoSubmitted = false) => {
     clearActiveTimer();
-    exitExamMode();
-
-    let totalQ = 0;
-    let correctQ = 0;
-    const details = [];
-
-    questions.forEach((q, idx) => {
-      const rawUser = String(answers[idx] || '').trim();
-      const rawCorrect = String(q.answer || '').trim();
-      if (!rawCorrect) return;
-
-      totalQ++;
-      const normUser = rawUser.toLowerCase();
-      const normCorrect = rawCorrect.toLowerCase();
-      const correctCode = extractOptCode(rawCorrect).toLowerCase();
-
-      const isCorrect = Boolean(normUser) && (normUser === normCorrect || normUser === correctCode);
-      if (isCorrect) correctQ++;
-
-      details.push({
-        prompt: q.prompt || q.question || `Savol ${idx + 1}`,
-        userAnswer: rawUser,
-        correctAnswer: rawCorrect,
-        explanation: q.explanation || '',
-        isCorrect
-      });
+    let correct = 0;
+    const details = questions.map((q, idx) => {
+      const chosen = answers[idx] || 'Belgilanmagan';
+      const ok = chosen.toUpperCase() === String(q.answer).toUpperCase();
+      if (ok) correct++;
+      return `Savol ${idx + 1}: ${q.prompt}\nSizning javob: ${chosen} | To‘g‘ri javob: ${q.answer} (${ok ? 'To‘g‘ri' : 'Xato'})\nIzoh: ${q.explanation || ''}`;
     });
 
-    const wrongQ = totalQ - correctQ;
-    const scoreText = totalQ > 0 ? `${correctQ} / ${totalQ} (${wrongQ} xato)` : 'Yakunlandi';
+    // Scaled SAT Section Score (200 - 800)
+    const scaled = Math.round((200 + (correct / questions.length) * 600) / 10) * 10;
+    const scoreDisplay = `${scaled} / 800 (${correct}/${questions.length})`;
+    const feedback = details.join('\n\n------------------------\n\n');
 
     try {
       await apiFetch('/api/history', {
@@ -1404,54 +1267,110 @@ function launchBluebookEngine({ mode, section, part, title, questions, minutes }
           part,
           mode,
           title,
-          scoreDisplay: scoreText,
-          durationSeconds: state.timerElapsed
+          scoreDisplay,
+          rawScore: correct,
+          totalQuestions: questions.length,
+          durationSeconds: state.timerElapsed,
+          feedback
         })
       });
       await refreshAllData();
-    } catch (e) {}
-
-    renderSatOverview();
-
-    if (totalQ > 0) {
-      showTestResultModal({
-        title,
-        total: totalQ,
-        correct: correctQ,
-        wrong: wrongQ,
-        details
-      });
+    } catch (e) {
+      console.error('SAT history error:', e);
     }
+
+    root.innerHTML = `
+      <div class="card">
+        <span class="exam-tag tag-sat">${autoSubmitted ? 'Vaqt tugadi — Yakunlandi' : 'Bluebook Natijasi'}</span>
+        <h2 style="font-size: 1.5rem; font-weight: 800; margin: 8px 0;">${escapeHtml(title)}</h2>
+        <div style="font-size: 2rem; font-weight: 900; color: var(--accent-sat); margin: 12px 0;">${escapeHtml(scoreDisplay)}</div>
+        <div style="white-space: pre-wrap; background: var(--bg-subtle); padding: 16px; border-radius: 8px; font-size: 0.9rem; line-height: 1.6; max-height: 420px; overflow-y: auto; margin-bottom: 16px;">${escapeHtml(feedback)}</div>
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-sat" onclick="renderSatHistoryView()">SAT Tarixini Ko‘rish</button>
+          <button class="btn btn-outline" onclick="renderSatOverview()">SAT Bosh sahifasi</button>
+        </div>
+      </div>
+    `;
   };
 
-  renderBB();
+  renderBluebook();
+
   state.activeTimer = setInterval(() => {
     state.timerSecondsLeft--;
     state.timerElapsed++;
-    const cl = document.getElementById('bbTimer');
-    if (cl) cl.textContent = formatClock(state.timerSecondsLeft);
-    if (state.timerSecondsLeft <= 0) window._finishBB();
+    const el = document.getElementById('bbTimerDisplay');
+    if (el) el.textContent = formatClock(state.timerSecondsLeft);
+    if (state.timerSecondsLeft <= 0) {
+      window._finishBluebook(true);
+    }
   }, 1000);
 }
 
-// ==================== DESMOS KALKULYATOR ====================
-window._openDesmosCalculator = () => {
+// SAT Calculator & Reference Sheet Modals
+window._openSatReference = () => {
   openModal(`
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-      <h3 style="font-size: 1.15rem; font-weight: 800;">Desmos Grafik Kalkulyatori</h3>
-      <button class="btn btn-outline btn-sm" onclick="closeModal()">Yopish</button>
+    <h3 style="font-size: 1.2rem; font-weight: 800; margin-bottom: 12px;">Digital SAT Math Reference Sheet</h3>
+    <div style="font-size: 0.92rem; line-height: 1.7; background: var(--bg-subtle); padding: 16px; border-radius: 8px;">
+      <p><strong>Doira (Circle):</strong> A = πr², C = 2πr (360° = 2π radian)</p>
+      <p><strong>To‘rtburchak (Rectangle):</strong> A = lw</p>
+      <p><strong>Uchburchak (Triangle):</strong> A = ½bh | Ichki burchaklar yig‘indisi = 180°</p>
+      <p><strong>Pifagor teoremasi:</strong> c² = a² + b²</p>
+      <p><strong>Maxsus uchburchaklar:</strong> 30°-60°-90° (x, x√3, 2x) | 45°-45°-90° (x, x, x√2)</p>
+      <p><strong>Hajmlar:</strong> Parallelepiped V = lwh | Silindr V = πr²h | Sfera V = (4/3)πr³ | Konus V = (1/3)πr²h | Piramida V = (1/3)lwh</p>
     </div>
-    <div id="desmosContainer" style="width: 100%; height: 420px; border-radius: 8px;"></div>
+    <div style="text-align: right; margin-top: 14px;">
+      <button class="btn btn-primary" onclick="closeModal()">Yopish</button>
+    </div>
   `);
-  setTimeout(() => {
-    const elt = document.getElementById('desmosContainer');
-    if (elt && window.Desmos) {
-      window.Desmos.GraphingCalculator(elt, { expressions: true, graphpaper: true });
-    }
-  }, 100);
 };
 
-// ==================== PROFILE ====================
+window._openSatCalculator = () => {
+  openModal(`
+    <h3 style="font-size: 1.15rem; font-weight: 800; margin-bottom: 10px;">SAT Ilmiy Kalkulyator</h3>
+    <input type="text" class="input" id="satCalcScreen" style="font-family: var(--font-mono); font-size: 1.3rem; text-align: right;" placeholder="0" />
+    <div class="calc-grid">
+      ${['7','8','9','/','4','5','6','*','1','2','3','-','0','.','=','+','(',')','√(','^','π','⌫','C']
+        .map(
+          (k) => `<button type="button" class="calc-btn" onclick="window._calcPress('${k}')">${k}</button>`
+        )
+        .join('')}
+    </div>
+    <div style="text-align: right; margin-top: 14px;">
+      <button class="btn btn-outline" onclick="closeModal()">Yopish</button>
+    </div>
+  `);
+};
+
+window._calcPress = (key) => {
+  const screen = document.getElementById('satCalcScreen');
+  if (!screen) return;
+  if (key === 'C') {
+    screen.value = '';
+  } else if (key === '⌫') {
+    screen.value = screen.value.slice(0, -1);
+  } else if (key === '=') {
+    try {
+      const raw = screen.value.trim();
+      if (!/^[0-9+\-*/().^√π\s]+$/.test(raw)) {
+        screen.value = 'Error';
+        return;
+      }
+      const expr = raw
+        .replace(/\^/g, '**')
+        .replace(/√\(/g, 'Math.sqrt(')
+        .replace(/π/g, 'Math.PI');
+      // eslint-disable-next-line no-new-func
+      const res = Function(`"use strict"; return (${expr})`)();
+      screen.value = Number.isFinite(res) ? String(Number(res.toFixed(8))) : 'Error';
+    } catch {
+      screen.value = 'Error';
+    }
+  } else {
+    screen.value += key;
+  }
+};
+
+// ==================== PROFILE VIEW ====================
 function renderProfileView() {
   if (!state.user) return;
   document.getElementById('profNameInput').value = state.user.name || '';
@@ -1459,9 +1378,17 @@ function renderProfileView() {
   document.getElementById('profIeltsTarget').value = state.user.targetIelts || '8.0';
   document.getElementById('profSatTarget').value = state.user.targetSat || '1520';
 
+  const ieltsCount = state.history.filter((h) => h.exam === 'IELTS').length;
+  const satCount = state.history.filter((h) => h.exam === 'SAT').length;
+  const strictCount = state.history.filter((h) => h.mode === 'Strict Mock').length;
+
   document.getElementById('profileStatsGrid').innerHTML = `
     <div class="band-box"><div class="val">${state.history.length}</div><div class="lbl">Jami Testlar</div></div>
+    <div class="band-box"><div class="val">${ieltsCount}</div><div class="lbl">IELTS Urinishlar</div></div>
+    <div class="band-box"><div class="val">${satCount}</div><div class="lbl">SAT Urinishlar</div></div>
+    <div class="band-box"><div class="val">${strictCount}</div><div class="lbl">Strict Mock</div></div>
   `;
+
   document.getElementById('fullHistoryTableWrap').innerHTML = buildHistoryTableHtml(state.history);
 }
 
@@ -1486,81 +1413,89 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   }
 });
 
-// ==================== ADMIN STUDIO ====================
-function setupAdminDropdowns() {
-  const examSel = document.getElementById('adminExamSelect');
-  const secSel = document.getElementById('adminSectionSelect');
-  const partSel = document.getElementById('adminPartSelect');
-  if (!examSel || !secSel || !partSel || examSel.dataset.bound) return;
-  examSel.dataset.bound = '1';
-
-  const map = {
-    IELTS: {
-      Reading: ['Passage 1', 'Passage 2', 'Passage 3'],
-      Listening: ['Part 1', 'Part 2', 'Part 3', 'Part 4'],
-      Writing: ['Task 1', 'Task 2'],
-      Speaking: ['Part 1', 'Part 2', 'Part 3']
-    },
-    SAT: {
-      'Reading & Writing': ['Module 1', 'Module 2'],
-      Math: ['Module 1', 'Module 2']
-    }
-  };
-
-  function syncParts() {
-    const ex = examSel.value;
-    const sc = secSel.value;
-    const parts = (map[ex] && map[ex][sc]) || ['Part 1'];
-    partSel.innerHTML = parts.map(p => `<option value="${p}">${p}</option>`).join('');
+// ==================== ADMIN STUDIO (ONLY rozimatovdoniyor4@gmail.com) ====================
+const ADMIN_STRUCTURE = {
+  IELTS: {
+    Reading: ['Passage 1', 'Passage 2', 'Passage 3'],
+    Listening: ['Part 1', 'Part 2', 'Part 3', 'Part 4'],
+    Writing: ['Task 1', 'Task 2'],
+    Speaking: ['Part 1', 'Part 2', 'Part 3']
+  },
+  SAT: {
+    'Reading & Writing': ['Module 1', 'Module 2'],
+    Math: ['Module 1', 'Module 2']
   }
+};
 
-  function syncSections() {
-    const ex = examSel.value;
-    const sections = Object.keys(map[ex] || {});
-    secSel.innerHTML = sections.map(s => `<option value="${s}">${s}</option>`).join('');
-    syncParts();
+function syncAdminDropdowns() {
+  const examEl = document.getElementById('adminExamSelect');
+  const secEl = document.getElementById('adminSectionSelect');
+  const partEl = document.getElementById('adminPartSelect');
+  if (!examEl || !secEl || !partEl) return;
+
+  const exam = examEl.value;
+  const sections = Object.keys(ADMIN_STRUCTURE[exam]);
+  if (!sections.includes(secEl.value)) {
+    secEl.innerHTML = sections.map((s) => `<option value="${s}">${s}</option>`).join('');
   }
-
-  examSel.addEventListener('change', syncSections);
-  secSel.addEventListener('change', syncParts);
-  syncSections();
+  const parts = ADMIN_STRUCTURE[exam][secEl.value] || [];
+  partEl.innerHTML = parts.map((p) => `<option value="${p}">${p}</option>`).join('');
 }
 
-document.getElementById('adminImportForm')?.addEventListener('submit', async (e) => {  e.preventDefault();
+document.getElementById('adminExamSelect').addEventListener('change', () => {
+  const exam = document.getElementById('adminExamSelect').value;
+  const secEl = document.getElementById('adminSectionSelect');
+  const sections = Object.keys(ADMIN_STRUCTURE[exam]);
+  secEl.innerHTML = sections.map((s) => `<option value="${s}">${s}</option>`).join('');
+  syncAdminDropdowns();
+});
+
+document.getElementById('adminSectionSelect').addEventListener('change', syncAdminDropdowns);
+
+document.getElementById('adminImportForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
   const statusBox = document.getElementById('adminImportStatus');
   const btn = document.getElementById('adminImportBtn');
-  const fd = new FormData();
-  fd.append('exam', document.getElementById('adminExamSelect').value);
-  fd.append('section', document.getElementById('adminSectionSelect').value);
-  fd.append('part', document.getElementById('adminPartSelect').value);
-  fd.append('durationMinutes', document.getElementById('adminDurationInput').value);
-  fd.append('customTitle', document.getElementById('adminTitleInput').value);
-  fd.append('adminComment', document.getElementById('adminCommentInput').value);
 
-  const rawTextEl = document.getElementById('adminRawTextInput');
-  if (rawTextEl && rawTextEl.value.trim()) {
-    fd.append('rawText', rawTextEl.value.trim());
-  }
+  const formData = new FormData();
+  formData.append('exam', document.getElementById('adminExamSelect').value);
+  formData.append('section', document.getElementById('adminSectionSelect').value);
+  formData.append('part', document.getElementById('adminPartSelect').value);
+  formData.append('durationMinutes', document.getElementById('adminDurationInput').value);
+  formData.append('customTitle', document.getElementById('adminTitleInput').value);
+  formData.append('rawTextFallback', document.getElementById('adminRawTextInput').value);
 
-  const pdf = document.getElementById('adminPdfInput').files[0];
-  const img = document.getElementById('adminImageInput').files[0];
-  const aud = document.getElementById('adminAudioInput').files[0];
-  if (pdf) fd.append('pdfFile', pdf);
-  if (img) fd.append('imageFile', img);
-  if (aud) fd.append('audioFile', aud);
+  const pdfFile = document.getElementById('adminPdfInput').files[0];
+  const audioFile = document.getElementById('adminAudioInput').files[0];
+  if (pdfFile) formData.append('pdfFile', pdfFile);
+  if (audioFile) formData.append('audioFile', audioFile);
 
   btn.disabled = true;
+  btn.textContent = '⏳ Gemini 3 Flash PDF/Audio faylni testga aylantirmoqda...';
   statusBox.classList.remove('hidden');
-  statusBox.textContent = 'AI ishlamoqda...';
+  statusBox.style.background = 'var(--accent-soft)';
+  statusBox.style.color = 'var(--accent-primary)';
+  statusBox.textContent = 'AI Assistent hujjatni tahlil qilmoqda, iltimos kuting...';
+
   try {
-    const res = await apiFetch('/api/admin/import-test', { method: 'POST', body: fd });
+    const res = await apiFetch('/api/admin/import-test', {
+      method: 'POST',
+      body: formData
+    });
+    statusBox.style.background = 'var(--success-soft)';
+    statusBox.style.color = 'var(--success)';
     statusBox.textContent = res.message;
+    document.getElementById('adminImportForm').reset();
+    syncAdminDropdowns();
     await refreshAllData();
     renderAdminTestsTable();
   } catch (err) {
+    statusBox.style.background = 'var(--danger-soft)';
+    statusBox.style.color = 'var(--danger)';
     statusBox.textContent = err.message;
   } finally {
     btn.disabled = false;
+    btn.textContent = '🤖 AI Assistent orqali Testga Aylantirish va Saqlash';
   }
 });
 
@@ -1569,50 +1504,58 @@ async function renderAdminTestsTable() {
   if (!wrap) return;
   try {
     const data = await apiFetch('/api/admin/tests');
+    const tests = data.tests || [];
     wrap.innerHTML = `
       <div style="overflow-x: auto;">
         <table class="data-table">
           <thead>
             <tr>
               <th>Imtihon</th>
-              <th>Bo‘lim</th>
+              <th>Bo‘lim / Qism</th>
               <th>Sarlavha</th>
-              <th>Qo‘shilgan vaqti</th>
+              <th>Savollar</th>
               <th>Amal</th>
             </tr>
           </thead>
           <tbody>
-            ${(data.tests || []).map(t => `
+            ${tests
+              .map(
+                (t) => `
               <tr>
-                <td><span class="exam-tag ${t.exam === 'SAT' ? 'tag-sat' : 'tag-ielts'}" style="margin:0;">${escapeHtml(t.exam)}</span></td>
+                <td><strong>${escapeHtml(t.exam)}</strong></td>
                 <td>${escapeHtml(t.section)} — ${escapeHtml(t.part)}</td>
-                <td><strong>${escapeHtml(t.title)}</strong></td>
-                <td style="color: var(--text-secondary); font-size: 0.85rem;">${escapeHtml(formatDate(t.createdAt || t.addedAt || t.date))}</td>
-                <td><button class="btn btn-danger btn-sm" onclick="deleteAdminTest('${escapeHtml(t.id)}')">O'chirish</button></td>
+                <td>${escapeHtml(t.title)}</td>
+                <td>${(t.questions || []).length} ta</td>
+                <td><button class="btn btn-danger btn-sm" onclick="deleteAdminTest('${escapeHtml(t.id)}')">O‘chirish</button></td>
               </tr>
-            `).join('')}
+            `
+              )
+              .join('')}
           </tbody>
         </table>
       </div>
     `;
-  } catch (e) {}
+  } catch (err) {
+    wrap.innerHTML = `<p style="color: var(--danger);">${escapeHtml(err.message)}</p>`;
+  }
 }
 
 window.deleteAdminTest = async (id) => {
-  if (!confirm('O‘chirishni tasdiqlaysizmi?')) return;
+  if (!confirm('Ushbu testni o‘chirishni tasdiqlaysizmi?')) return;
   try {
     await apiFetch(`/api/admin/tests/${id}`, { method: 'DELETE' });
     await refreshAllData();
     renderAdminTestsTable();
-  } catch (e) {
-    alert(e.message);
+  } catch (err) {
+    alert(err.message);
   }
 };
 
 // ==================== BOOTSTRAP ====================
 (async function init() {
   applyTheme(state.theme);
-  setupAdminDropdowns();
+  syncAdminDropdowns();
+
   if (state.token) {
     try {
       const me = await apiFetch('/api/auth/me');

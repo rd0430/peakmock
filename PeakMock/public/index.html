@@ -1,12 +1,10 @@
 <!DOCTYPE html>
-<html lang="uz" data-theme="light">
+<html lang="uz" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PeakMock — IELTS &amp; Digital SAT Mock va Practice Platformasi</title>
   <link rel="stylesheet" href="/styles.css" />
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="https://www.desmos.com/api/v1.9/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6"></script>
 </head>
 <body>
   <!-- TOP NAVIGATION BAR -->
@@ -17,20 +15,17 @@
     </div>
 
     <nav class="nav-links hidden" id="mainNav">
-      <button class="nav-btn active" data-route="hub">
-        <svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        Bosh sahifa
-      </button>
+      <button class="nav-btn active" data-route="hub">Bosh sahifa</button>
       <button class="nav-btn" data-route="ielts">IELTS</button>
-      <button class="nav-btn" data-route="sat">SAT</button>
+      <button class="nav-btn" data-route="sat">SAT (Bluebook)</button>
       <button class="nav-btn" data-route="profile">Profil</button>
       <button class="nav-btn admin-pill hidden" id="adminNavBtn" data-route="admin">Admin Studio</button>
     </nav>
 
     <div class="nav-actions">
       <button class="icon-btn" id="themeToggleBtn" title="Kun / Tun rejimi">
-        <span id="themeIcon">🌙</span>
-        <span id="themeLabel">Tun rejimi</span>
+        <span id="themeIcon">☀️</span>
+        <span id="themeLabel">Kun rejimi</span>
       </button>
       <button class="icon-btn hidden" id="logoutBtn">Chiqish</button>
     </div>
@@ -40,7 +35,7 @@
   <main id="authView" class="auth-wrapper">
     <div class="auth-card">
       <div class="auth-header">
-        <div class="brand-badge" style="margin: 0 auto 12px; width: 44px; height: 44px; font-size: 1.2rem;">PM</div>
+        <div class="brand-badge" style="margin: 0 auto 12px; width: 46px; height: 46px; font-size: 1.2rem;">PM</div>
         <h1>PeakMock Platformasiga Xush Kelibsiz</h1>
         <p>IELTS Academic va Digital SAT imtihonlariga professional tayyorgarlik tizimi</p>
       </div>
@@ -49,6 +44,11 @@
         <button type="button" class="sso-btn" id="googleSsoBtn">
           <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
           <span>Google orqali davom etish</span>
+        </button>
+
+        <button type="button" class="sso-btn apple-btn" id="appleSsoBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+          <span>iCloud (Apple ID) orqali kirish</span>
         </button>
       </div>
 
@@ -62,7 +62,7 @@
       <form id="authForm">
         <div class="form-group hidden" id="regNameGroup">
           <label class="form-label">To‘liq ism-familiya</label>
-          <input type="text" class="input" id="authNameInput" placeholder="Masalan: Doniyorbek Ro‘zimatov" />
+          <input type="text" class="input" id="authNameInput" placeholder="Ismingizni kiriting" />
         </div>
         <div class="form-group">
           <label class="form-label">Elektron pochta (Email)</label>
@@ -78,28 +78,57 @@
     </div>
   </main>
 
-  <!-- ==================== 2. MAIN HUB VIEW ==================== -->
+  <!-- ==================== 2. BENTO GRID MAIN HUB VIEW ==================== -->
   <section id="hubView" class="container hidden">
-    <div class="hub-hero">
-      <div>
-        <h1 id="hubWelcomeTitle">Xush kelibsiz, Nomzod!</h1>
-        <p>Real imtihon muhitiga moslashtirilgan IELTS va Digital SAT simulyatorlari, AI Assistent baholash tizimi va batafsil natijalar tahlili.</p>
+    <div class="bento-dashboard">
+      <!-- HERO TILE -->
+      <div class="bento-hero">
+        <div>
+          <span class="exam-tag tag-ielts">PeakMock 2.0 • AI Powered</span>
+          <h1 id="hubWelcomeTitle">Xush kelibsiz, Nomzod!</h1>
+          <p>Real imtihon muhitiga moslashtirilgan IELTS va Digital SAT simulyatorlari, Gemini 3 Flash AI baholash tizimi va batafsil natijalar tahlili.</p>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+          <button class="btn btn-primary" onclick="navigateTo('ielts')">IELTS Bo‘limi →</button>
+          <button class="btn btn-sat" onclick="navigateTo('sat')">SAT Bluebook →</button>
+        </div>
       </div>
-      <div style="display: flex; gap: 12px;">
-        <button class="btn" style="background: #ffffff; color: #0f172a;" onclick="navigateTo('ielts')">IELTS Bo‘limi →</button>
-        <button class="btn btn-sat" onclick="navigateTo('sat')">SAT Bluebook →</button>
-      </div>
-    </div>
 
-    <div class="exam-grid">
-      <div class="exam-card">
+      <!-- TARGETS & LIVE STATS BENTO TILE -->
+      <div class="bento-stats-tile">
+        <div>
+          <span class="exam-tag tag-sat" style="margin-bottom: 6px;">Maqsad va Statistika</span>
+          <h3 style="font-size: 1.15rem; font-weight: 800;">Shaxsiy Ko‘rsatkichlar</h3>
+        </div>
+        <div class="mini-stat-grid" id="hubMiniStats">
+          <div class="mini-stat-box">
+            <div class="mini-stat-val" id="hubTargetIelts">8.0</div>
+            <div class="mini-stat-lbl">Maqsadli IELTS</div>
+          </div>
+          <div class="mini-stat-box">
+            <div class="mini-stat-val" style="color: var(--accent-sat);" id="hubTargetSat">1520</div>
+            <div class="mini-stat-lbl">Maqsadli SAT</div>
+          </div>
+          <div class="mini-stat-box">
+            <div class="mini-stat-val" id="hubTotalTests">0</div>
+            <div class="mini-stat-lbl">Jami Testlar</div>
+          </div>
+          <div class="mini-stat-box">
+            <div class="mini-stat-val" style="color: var(--warning);" id="hubStrictCount">0</div>
+            <div class="mini-stat-lbl">Strict Mock</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- IELTS BENTO CARD -->
+      <div class="exam-card bento-exam-ielts">
         <div>
           <span class="exam-tag tag-ielts">Academic &amp; General</span>
           <h2>IELTS Mock &amp; Practice</h2>
-          <p>To‘liq 4 bo‘limli simulyator: Reading, Listening, Writing va Speaking. Strict Mock rejimida qat’iy vaqt va AI Assistent baholashi.</p>
+          <p>To‘liq 4 bo‘limli simulyator: Reading (Passage 1–3), Listening (Part 1–4), Writing (Task 1–2) va Speaking (Part 1–3). Strict Mock rejimida qat’iy 60 daqiqalik taymer va AI Assistent baholashi.</p>
           <div class="feature-pills">
-            <span class="pill">Reading Strict</span>
-            <span class="pill">Writing + AI</span>
+            <span class="pill">Reading 60 min Strict</span>
+            <span class="pill">Writing 60 min + AI</span>
             <span class="pill">Speaking AI Examiner</span>
             <span class="pill">Mixed Practice</span>
           </div>
@@ -107,49 +136,60 @@
         <button class="btn btn-primary" onclick="navigateTo('ielts')">IELTS Platformasini Ochish</button>
       </div>
 
-      <div class="exam-card">
+      <!-- SAT BENTO CARD -->
+      <div class="exam-card bento-exam-sat">
         <div>
           <span class="exam-tag tag-sat">College Board Bluebook Style</span>
           <h2>Digital SAT Simulator</h2>
-          <p>Haqiqiy Bluebook interfeysiga asoslangan ikki oynali ekran, Desmos ilmiy kalkulyatori, formulalar jadvali va 400–1600 ballik baholash.</p>
+          <p>Haqiqiy Bluebook interfeysiga asoslangan ikki oynali ekran, ichki ilmiy kalkulyator, formulalar jadvali (Reference Sheet), javoblarni chizish (Eliminator) va 400–1600 ballik baholash.</p>
           <div class="feature-pills">
-            <span class="pill">R&amp;W Modules (32m)</span>
-            <span class="pill">Math Modules (35m)</span>
-            <span class="pill">Bluebook UI + Desmos</span>
+            <span class="pill">R&amp;W Module 1 &amp; 2 (32m)</span>
+            <span class="pill">Math Module 1 &amp; 2 (35m)</span>
+            <span class="pill">Bluebook UI + Kalkulyator</span>
             <span class="pill">Mixed Practice</span>
           </div>
         </div>
         <button class="btn btn-sat" onclick="navigateTo('sat')">SAT Bluebookni Ochish</button>
       </div>
-    </div>
 
-    <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-        <h3 style="font-size: 1.1rem; font-weight: 700;">So‘nggi topshirilgan imtihonlar tarixi</h3>
-        <button class="btn btn-outline btn-sm" onclick="navigateTo('profile')">Barcha natijalar</button>
+      <!-- RECENT ACTIVITY BENTO TILE -->
+      <div class="card bento-history" style="margin-bottom: 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <h3 style="font-size: 1.1rem; font-weight: 700;">So‘nggi topshirilgan imtihonlar tarixi</h3>
+          <button class="btn btn-outline btn-sm" onclick="navigateTo('profile')">Barcha natijalar</button>
+        </div>
+        <div id="hubHistoryTableWrap"></div>
       </div>
-      <div id="hubHistoryTableWrap"></div>
     </div>
   </section>
 
   <!-- ==================== 3. IELTS WORKSPACE ==================== -->
   <section id="ieltsView" class="workspace-layout hidden">
     <aside class="fixed-sidebar">
-      <div style="padding: 4px 10px 14px; border-bottom: 1px solid #1e293b;">
-        <div style="font-size: 0.75rem; color: #60a5fa; font-weight: 700; text-transform: uppercase;">PeakMock Engine</div>
+      <div style="padding: 4px 10px 14px; border-bottom: 1px solid rgba(148,163,184,0.16);">
+        <div style="font-size: 0.75rem; color: var(--accent-primary); font-weight: 700; text-transform: uppercase;">PeakMock Engine</div>
         <div style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">IELTS Academic</div>
       </div>
-      <div class="sidebar-section-label">Bo‘limlar</div>
+
+      <div class="sidebar-section-label">Bo‘limlar (Hover / Bosish)</div>
+
       <div class="sidebar-group" id="grp-reading">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-reading')"><span>Reading</span><span class="chev">▾</span></button>
+        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-reading')">
+          <span>📖 Reading</span>
+          <span>▾</span>
+        </button>
         <div class="sidebar-submenu">
           <button class="submenu-btn" onclick="startIeltsPart('Reading', 'Passage 1')">Passage 1</button>
           <button class="submenu-btn" onclick="startIeltsPart('Reading', 'Passage 2')">Passage 2</button>
           <button class="submenu-btn" onclick="startIeltsPart('Reading', 'Passage 3')">Passage 3</button>
         </div>
       </div>
+
       <div class="sidebar-group" id="grp-listening">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-listening')"><span>Listening</span><span class="chev">▾</span></button>
+        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-listening')">
+          <span>🎧 Listening</span>
+          <span>▾</span>
+        </button>
         <div class="sidebar-submenu">
           <button class="submenu-btn" onclick="startIeltsPart('Listening', 'Part 1')">Part 1</button>
           <button class="submenu-btn" onclick="startIeltsPart('Listening', 'Part 2')">Part 2</button>
@@ -157,48 +197,95 @@
           <button class="submenu-btn" onclick="startIeltsPart('Listening', 'Part 4')">Part 4</button>
         </div>
       </div>
+
       <div class="sidebar-group" id="grp-writing">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-writing')"><span>Writing (AI)</span><span class="chev">▾</span></button>
+        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-writing')">
+          <span>✍️ Writing (AI)</span>
+          <span>▾</span>
+        </button>
         <div class="sidebar-submenu">
           <button class="submenu-btn" onclick="startIeltsPart('Writing', 'Task 1')">Task 1 (Report)</button>
           <button class="submenu-btn" onclick="startIeltsPart('Writing', 'Task 2')">Task 2 (Essay)</button>
         </div>
       </div>
+
       <div class="sidebar-group" id="grp-speaking">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-speaking')"><span>Speaking (AI)</span><span class="chev">▾</span></button>
+        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-speaking')">
+          <span>🎙️ Speaking (AI)</span>
+          <span>▾</span>
+        </button>
         <div class="sidebar-submenu">
           <button class="submenu-btn" onclick="startIeltsPart('Speaking', 'Part 1')">Part 1 (Intro)</button>
           <button class="submenu-btn" onclick="startIeltsPart('Speaking', 'Part 2')">Part 2 (Cue Card)</button>
           <button class="submenu-btn" onclick="startIeltsPart('Speaking', 'Part 3')">Part 3 (Discussion)</button>
         </div>
       </div>
+
+      <div class="sidebar-section-label">Imtihon Rejimlari</div>
+
+      <button type="button" class="sidebar-item" onclick="openIeltsStrictMockHub()">
+        <span>⏱️ Mock (Strict Rejim)</span>
+      </button>
+
+      <button type="button" class="sidebar-item" onclick="openIeltsMixedPracticeBuilder()">
+        <span>🧩 Practise (Mixed)</span>
+      </button>
+
+      <button type="button" class="sidebar-item" onclick="renderIeltsHistoryView()">
+        <span>📊 IELTS Tarixi</span>
+      </button>
     </aside>
+
     <main class="workspace-main" id="ieltsWorkspaceContent"></main>
   </section>
 
   <!-- ==================== 4. SAT BLUEBOOK WORKSPACE ==================== -->
   <section id="satView" class="workspace-layout hidden">
     <aside class="fixed-sidebar">
-      <div style="padding: 4px 10px 14px; border-bottom: 1px solid #1e293b;">
-        <div style="font-size: 0.75rem; color: #2dd4bf; font-weight: 700; text-transform: uppercase;">Bluebook Engine</div>
+      <div style="padding: 4px 10px 14px; border-bottom: 1px solid rgba(148,163,184,0.16);">
+        <div style="font-size: 0.75rem; color: var(--accent-sat); font-weight: 700; text-transform: uppercase;">Bluebook Engine</div>
         <div style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">Digital SAT</div>
       </div>
-      <div class="sidebar-section-label">Bo‘limlar</div>
+
+      <div class="sidebar-section-label">Bo‘limlar (Hover / Bosish)</div>
+
       <div class="sidebar-group" id="grp-sat-rw">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-sat-rw')"><span>Reading &amp; Writing</span><span class="chev">▾</span></button>
+        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-sat-rw')">
+          <span>📚 Reading &amp; Writing</span>
+          <span>▾</span>
+        </button>
         <div class="sidebar-submenu">
           <button class="submenu-btn" onclick="startSatModule('Reading & Writing', 'Module 1', false)">Module 1 (32 min)</button>
           <button class="submenu-btn" onclick="startSatModule('Reading & Writing', 'Module 2', false)">Module 2 (32 min)</button>
         </div>
       </div>
+
       <div class="sidebar-group" id="grp-sat-math">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-sat-math')"><span>Math</span><span class="chev">▾</span></button>
+        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-sat-math')">
+          <span>📐 Math</span>
+          <span>▾</span>
+        </button>
         <div class="sidebar-submenu">
           <button class="submenu-btn" onclick="startSatModule('Math', 'Module 1', false)">Module 1 (35 min)</button>
           <button class="submenu-btn" onclick="startSatModule('Math', 'Module 2', false)">Module 2 (35 min)</button>
         </div>
       </div>
+
+      <div class="sidebar-section-label">Imtihon Rejimlari</div>
+
+      <button type="button" class="sidebar-item" onclick="openSatStrictMockHub()">
+        <span>⏱️ SAT Strict Mock</span>
+      </button>
+
+      <button type="button" class="sidebar-item" onclick="openSatMixedPracticeBuilder()">
+        <span>🧩 SAT Mixed Practise</span>
+      </button>
+
+      <button type="button" class="sidebar-item" onclick="renderSatHistoryView()">
+        <span>📊 SAT Tarixi</span>
+      </button>
     </aside>
+
     <main class="workspace-main" id="satWorkspaceContent"></main>
   </section>
 
@@ -230,27 +317,25 @@
           <span id="profSavedMsg" class="hidden" style="margin-left: 10px; color: var(--success); font-weight: 600; font-size: 0.88rem;">Saqlandi!</span>
         </form>
       </div>
+
       <div class="card">
-        <h2 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 14px;">Statistika</h2>
+        <h2 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 14px;">Statistika va Ko‘rsatkichlar</h2>
         <div class="band-grid" id="profileStatsGrid"></div>
       </div>
     </div>
+
     <div class="card">
-      <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 14px;">Imtihonlar Tarixi</h3>
+      <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 14px;">To‘liq Imtihonlar Tarixi (IELTS &amp; SAT)</h3>
       <div id="fullHistoryTableWrap"></div>
     </div>
   </section>
 
- <!-- ==================== 6. ADMIN STUDIO VIEW (ONLY rozimatovdoniyor4@gmail.com) ==================== -->
+  <!-- ==================== 6. ADMIN STUDIO VIEW ==================== -->
   <section id="adminView" class="container hidden">
     <div class="card" style="border-left: 4px solid var(--warning);">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div>
-          <span class="exam-tag" style="background: var(--warning-soft); color: var(--warning);">Bosh Administrator Paneli</span>
-          <h1 style="font-size: 1.5rem; font-weight: 800;">PeakMock AI Test Generator (Gemini 3 Flash)</h1>
-          <p style="color: var(--text-secondary); font-size: 0.92rem;">PDF savollar, Task 1 rasmlari yoki CD audio fayllarni yuklang. Tizim AI yordamida uni avtomatik interaktiv testga aylantiradi.</p>
-        </div>
-      </div>
+      <span class="exam-tag" style="background: var(--warning-soft); color: var(--warning);">Bosh Administrator Paneli</span>
+      <h1 style="font-size: 1.5rem; font-weight: 800;">PeakMock AI Test Generator (Gemini 3 Flash)</h1>
+      <p style="color: var(--text-secondary); font-size: 0.92rem;">PDF savollar yoki CD audio fayllarni yuklang. Tizim bo‘lim va qismni aniqlab, AI yordamida avtomatik interaktiv testga aylantiradi.</p>
     </div>
 
     <div class="card">
@@ -260,12 +345,12 @@
             <label class="form-label">1. Imtihon Turi</label>
             <select class="select" id="adminExamSelect" required>
               <option value="IELTS">IELTS</option>
-              <option value="SAT">SAT</option>
+              <option value="SAT">SAT (Bluebook)</option>
             </select>
           </div>
 
           <div class="form-group">
-            <label class="form-label">2. Qaysi Bo‘lim</label>
+            <label class="form-label">2. Qaysi Bo‘lim (Reading / Listening / ...)</label>
             <select class="select" id="adminSectionSelect" required>
               <option value="Reading">Reading</option>
               <option value="Listening">Listening</option>
@@ -291,38 +376,29 @@
 
         <div class="form-group">
           <label class="form-label">Test Sarlavhasi (Ixtiyoriy)</label>
-          <input type="text" class="input" id="adminTitleInput" placeholder="Masalan: Cambridge IELTS Test 1 — Reading Passage 1" />
+          <input type="text" class="input" id="adminTitleInput" placeholder="Masalan: Cambridge IELTS 19 Test 1 — Reading Passage 1" />
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
           <div class="form-group">
             <label class="form-label">PDF Savollar Fayli (.pdf)</label>
             <input type="file" class="input" id="adminPdfInput" accept="application/pdf" />
           </div>
           <div class="form-group">
-            <label class="form-label">Task 1 Rasm / Grafik (.png, .jpg)</label>
-            <input type="file" class="input" id="adminImageInput" accept="image/*" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Listening CD Audio (.mp3, .wav)</label>
+            <label class="form-label">Listening CD Audio Fayli (.mp3, .wav, .m4a — ixtiyoriy)</label>
             <input type="file" class="input" id="adminAudioInput" accept="audio/*" />
           </div>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Adminga maxsus izoh / Ko‘rsatma (AI uchun)</label>
-          <textarea class="textarea" id="adminCommentInput" rows="2" placeholder="Masalan: Ushbu grafikdagi ma'lumotlarni chuqur tahlil qiling..."></textarea>
+          <label class="form-label">Yoki matnni to‘g‘ridan-to‘g‘ri kiriting (PDF bo‘lmasa)</label>
+          <textarea class="textarea" id="adminRawTextInput" rows="4" placeholder="Savollar va matnni bu yerga joylashtirishingiz ham mumkin..."></textarea>
         </div>
 
-        <div class="form-group">
-          <label class="form-label">Yoki matnni to‘g‘ridan-to‘g‘ri kiriting</label>
-          <textarea class="textarea" id="adminRawTextInput" rows="3" placeholder="Savollar matnini bu yerga joylashtirishingiz mumkin..."></textarea>
-        </div>
-
-        <div id="adminImportStatus" class="hidden" style="margin-bottom: 14px; padding: 12px; border-radius: 6px; font-weight: 600;"></div>
+        <div id="adminImportStatus" class="hidden" style="margin-bottom: 14px; padding: 12px; border-radius: 8px; font-weight: 600;"></div>
 
         <button type="submit" class="btn btn-primary" id="adminImportBtn">
-          AI Assistent orqali Testga Aylantirish va Saqlash
+          🤖 AI Assistent orqali Testga Aylantirish va Saqlash
         </button>
       </form>
     </div>
@@ -333,6 +409,7 @@
     </div>
   </section>
 
+  <!-- ==================== MODALS ==================== -->
   <div id="genericModal" class="modal-backdrop hidden">
     <div class="modal-card" id="genericModalContent"></div>
   </div>

@@ -15,17 +15,43 @@ const JWT_SECRET = process.env.JWT_SECRET || 'peakmock_enterprise_secret_2026';
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'rozimatovdoniyor4@gmail.com').toLowerCase().trim();
 const GEMINI_MODEL = 'gemini-3-flash-preview';
 
+// Security Headers Middleware
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// Papkalarni yaratish
+// Simple In-Memory Rate Limiter for Auth & AI Endpoints
+const rateMap = new Map();
+function rateLimit(windowMs, maxHits) {
+  return (req, res, next) => {
+    const key = `${req.ip}:${req.path}`;
+    const now = Date.now();
+    const record = rateMap.get(key) || { count: 0, resetAt: now + windowMs };
+    if (now > record.resetAt) {
+      record.count = 0;
+      record.resetAt = now + windowMs;
+    }
+    record.count += 1;
+    rateMap.set(key, record);
+    if (record.count > maxHits) {
+      return res.status(429).json({ error: 'Juda ko‘p so‘rov yuborildi. Birozdan so‘ng qayta urinib ko‘ring.' });
+    }
+    next();
+  };
+}
+
+// Ensure directories exist
 const DATA_DIR = path.join(__dirname, 'data');
 const UPLOADS_AUDIO_DIR = path.join(__dirname, 'uploads', 'audio');
 const UPLOADS_DOCS_DIR = path.join(__dirname, 'uploads', 'docs');
-const UPLOADS_IMAGES_DIR = path.join(__dirname, 'uploads', 'images');
-
-[DATA_DIR, UPLOADS_AUDIO_DIR, UPLOADS_DOCS_DIR, UPLOADS_IMAGES_DIR].forEach((dir) => {
+[DATA_DIR, UPLOADS_AUDIO_DIR, UPLOADS_DOCS_DIR].forEach((dir) => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 });
 
@@ -34,15 +60,10 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // Atomic JSON Datastore
 const DB_PATH = path.join(DATA_DIR, 'db.json');
-const LEGACY_TESTS_PATH = path.join(DATA_DIR, 'tests.json');
 
 function loadDB() {
   if (!fs.existsSync(DB_PATH)) {
-    const initial = {
-      users: [],
-      tests: [...SEED_TESTS],
-      history: []
-    };
+    const initial = { users: [], tests: SEED_TESTS, history: [] };
     fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), 'utf-8');
     return initial;
   }
@@ -50,12 +71,12 @@ function loadDB() {
     const raw = fs.readFileSync(DB_PATH, 'utf-8');
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed.users)) parsed.users = [];
-    if (!Array.isArray(parsed.tests) || parsed.tests.length === 0) parsed.tests = [...SEED_TESTS];
+    if (!Array.isArray(parsed.tests) || parsed.tests.length === 0) parsed.tests = SEED_TESTS;
     if (!Array.isArray(parsed.history)) parsed.history = [];
     return parsed;
   } catch (err) {
     console.error('DB read error, reinitializing:', err);
-    return { users: [], tests: [...SEED_TESTS], history: [] };
+    return { users: [], tests: SEED_TESTS, history: [] };
   }
 }
 
@@ -65,42 +86,18 @@ function saveDB(db) {
   fs.renameSync(tmpPath, DB_PATH);
 }
 
-// Avval data/tests.json ga yozilib qolgan testlar bo'lsa, asosiy bazaga birlashtirish
-(function migrateLegacyTests() {
-  const db = loadDB();
-  if (fs.existsSync(LEGACY_TESTS_PATH)) {
-    try {
-      const legacy = JSON.parse(fs.readFileSync(LEGACY_TESTS_PATH, 'utf-8') || '[]');
-      if (Array.isArray(legacy) && legacy.length > 0) {
-        let added = 0;
-        legacy.forEach((lt) => {
-          if (lt && lt.id && !db.tests.some((t) => t.id === lt.id)) {
-            db.tests.unshift(lt);
-            added++;
-          }
-        });
-        if (added > 0) saveDB(db);
-      }
-    } catch (e) {
-      console.error('Legacy tests migration skipped:', e.message);
-    }
-  }
-})();
+loadDB();
 
-// Gemini Client Helper
 function getGeminiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   return new GoogleGenAI({ apiKey });
 }
 
-// Multer storage
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     if (file.mimetype.startsWith('audio/')) {
       cb(null, UPLOADS_AUDIO_DIR);
-    } else if (file.mimetype.startsWith('image/')) {
-      cb(null, UPLOADS_IMAGES_DIR);
     } else {
       cb(null, UPLOADS_DOCS_DIR);
     }
@@ -116,9 +113,22 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 }
 });
 
-// Auth Helpers & Middlewares
 function isAdminEmail(email) {
   return typeof email === 'string' && email.toLowerCase().trim() === ADMIN_EMAIL;
+}
+
+// Sanitize user object so passwordHash is NEVER exposed
+function sanitizeUser(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    provider: user.provider || 'local',
+    targetIelts: user.targetIelts || '8.0',
+    targetSat: user.targetSat || '1520',
+    isAdmin: isAdminEmail(user.email),
+    createdAt: user.createdAt
+  };
 }
 
 function signToken(user) {
@@ -133,19 +143,6 @@ function signToken(user) {
     JWT_SECRET,
     { expiresIn: '14d' }
   );
-}
-
-function formatUserResponse(user) {
-  return {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    provider: user.provider || 'local',
-    targetIelts: user.targetIelts || '8.0',
-    targetSat: user.targetSat || '1520',
-    isAdmin: isAdminEmail(user.email),
-    createdAt: user.createdAt
-  };
 }
 
 function authenticate(req, res, next) {
@@ -181,30 +178,24 @@ app.get('/api/health', (req, res) => {
 });
 
 // ================= AUTH ROUTES =================
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', rateLimit(60 * 1000, 15), async (req, res) => {
   try {
     const { name, email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email va parolni kiriting.' });
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: 'Ism, email va parol kiritilishi shart.' });
     }
-    if (String(password).length < 6) {
+    if (password.length < 6) {
       return res.status(400).json({ error: 'Parol kamida 6 ta belgidan iborat bo‘lishi kerak.' });
     }
-
     const normalizedEmail = email.toLowerCase().trim();
-    const cleanName = (name && name.trim()) || normalizedEmail.split('@')[0];
-
     const db = loadDB();
-    const existingUser = db.users.find((u) => u.email === normalizedEmail);
-    if (existingUser) {
-      return res.status(400).json({ error: 'Bu email manzili allaqachon ro‘yxatdan o‘tgan.' });
+    if (db.users.some((u) => u.email === normalizedEmail)) {
+      return res.status(409).json({ error: 'Ushbu email allaqachon ro‘yxatdan o‘tgan.' });
     }
-
-    const passwordHash = await bcrypt.hash(String(password), 10);
+    const passwordHash = await bcrypt.hash(password, 10);
     const newUser = {
-      id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: cleanName,
+      id: `usr_${Date.now()}`,
+      name: name.trim(),
       email: normalizedEmail,
       passwordHash,
       provider: 'local',
@@ -212,22 +203,18 @@ app.post('/api/auth/register', async (req, res) => {
       targetSat: '1520',
       createdAt: new Date().toISOString()
     };
-
     db.users.push(newUser);
     saveDB(db);
 
     const token = signToken(newUser);
-    return res.status(201).json({
-      token,
-      user: formatUserResponse(newUser)
-    });
+    res.json({ token, user: sanitizeUser(newUser) });
   } catch (err) {
     console.error('Register error:', err);
-    return res.status(500).json({ error: 'Ro‘yxatdan o‘tishda xatolik yuz berdi.' });
+    res.status(500).json({ error: 'Ro‘yxatdan o‘tishda xatolik yuz berdi.' });
   }
 });
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', rateLimit(60 * 1000, 20), async (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -241,61 +228,22 @@ app.post('/api/auth/login', async (req, res) => {
     }
     if (!user.passwordHash) {
       return res.status(400).json({
-        error: `Bu hisob ${(user.provider || 'GOOGLE').toUpperCase()} orqali yaratilgan. Shu tugma orqali kiring.`
+        error: `Bu hisob ${user.provider.toUpperCase()} orqali yaratilgan. Shu tugma orqali kiring.`
       });
     }
-    const valid = await bcrypt.compare(String(password), user.passwordHash);
+    const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       return res.status(401).json({ error: 'Email yoki parol noto‘g‘ri.' });
     }
     const token = signToken(user);
-    return res.json({
-      token,
-      user: formatUserResponse(user)
-    });
+    res.json({ token, user: sanitizeUser(user) });
   } catch (err) {
     console.error('Login error:', err);
-    return res.status(500).json({ error: 'Kirishda xatolik yuz berdi.' });
+    res.status(500).json({ error: 'Kirishda xatolik yuz berdi.' });
   }
 });
 
-app.post('/api/auth/google', async (req, res) => {
-  try {
-    const { email, name } = req.body;
-    if (!email) {
-      return res.status(400).json({ error: 'Google ma’lumotlari topilmadi.' });
-    }
-
-    const normalizedEmail = email.toLowerCase().trim();
-    const db = loadDB();
-    let user = db.users.find((u) => u.email === normalizedEmail);
-
-    if (!user) {
-      user = {
-        id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name: (name && name.trim()) || normalizedEmail.split('@')[0],
-        email: normalizedEmail,
-        provider: 'google',
-        targetIelts: '8.0',
-        targetSat: '1520',
-        createdAt: new Date().toISOString()
-      };
-      db.users.push(user);
-      saveDB(db);
-    }
-
-    const token = signToken(user);
-    return res.json({
-      token,
-      user: formatUserResponse(user)
-    });
-  } catch (err) {
-    console.error('Google Auth Error:', err);
-    return res.status(500).json({ error: 'Google orqali kirishda xatolik yuz berdi.' });
-  }
-});
-
-app.post('/api/auth/oauth', (req, res) => {
+app.post('/api/auth/oauth', rateLimit(60 * 1000, 20), (req, res) => {
   try {
     const { provider, email, name } = req.body;
     if (!email || !provider) {
@@ -307,10 +255,10 @@ app.post('/api/auth/oauth', (req, res) => {
     let user = db.users.find((u) => u.email === normalizedEmail);
     if (!user) {
       user = {
-        id: `usr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `usr_${Date.now()}`,
         name: cleanName,
         email: normalizedEmail,
-        provider: 'google',
+        provider: provider === 'apple' ? 'apple' : 'google',
         targetIelts: '8.0',
         targetSat: '1520',
         createdAt: new Date().toISOString()
@@ -319,13 +267,10 @@ app.post('/api/auth/oauth', (req, res) => {
       saveDB(db);
     }
     const token = signToken(user);
-    return res.json({
-      token,
-      user: formatUserResponse(user)
-    });
+    res.json({ token, user: sanitizeUser(user) });
   } catch (err) {
     console.error('OAuth error:', err);
-    return res.status(500).json({ error: 'OAuth avtorizatsiyada xatolik.' });
+    res.status(500).json({ error: 'OAuth avtorizatsiyada xatolik.' });
   }
 });
 
@@ -333,16 +278,9 @@ app.get('/api/auth/me', authenticate, (req, res) => {
   const db = loadDB();
   const user = db.users.find((u) => u.id === req.user.id);
   if (!user) {
-    return res.json({
-      user: {
-        ...req.user,
-        isAdmin: isAdminEmail(req.user.email)
-      }
-    });
+    return res.json({ user: sanitizeUser(req.user) });
   }
-  return res.json({
-    user: formatUserResponse(user)
-  });
+  res.json({ user: sanitizeUser(user) });
 });
 
 app.patch('/api/auth/profile', authenticate, (req, res) => {
@@ -354,9 +292,7 @@ app.patch('/api/auth/profile', authenticate, (req, res) => {
   if (targetIelts) user.targetIelts = String(targetIelts);
   if (targetSat) user.targetSat = String(targetSat);
   saveDB(db);
-  return res.json({
-    user: formatUserResponse(user)
-  });
+  res.json({ user: sanitizeUser(user) });
 });
 
 // ================= TESTS ROUTES =================
@@ -412,8 +348,8 @@ app.post('/api/history', authenticate, (req, res) => {
   res.json({ entry });
 });
 
-// ================= AI EVALUATION ROUTES =================
-app.post('/api/ai/evaluate-writing', authenticate, async (req, res) => {
+// ================= AI EVALUATION ROUTES (GEMINI 3 FLASH) =================
+app.post('/api/ai/evaluate-writing', authenticate, rateLimit(60 * 1000, 12), async (req, res) => {
   try {
     const { taskType, prompt, responseText } = req.body;
     if (!responseText || responseText.trim().length < 20) {
@@ -433,9 +369,9 @@ app.post('/api/ai/evaluate-writing', authenticate, async (req, res) => {
           lexicalResource: baseBand,
           grammaticalRange: baseBand,
           wordCount,
-          summaryUz: `GEMINI_API_KEY sozlanmagan. Dastlabki so‘z soni tahlili: ${wordCount} ta so‘z (talab: ${minTarget}+).`,
+          summaryUz: `GEMINI_API_KEY hali Railway o‘zgaruvchilariga qo‘shilmagan. Dastlabki so‘z soni tahlili: ${wordCount} ta so‘z (talab: ${minTarget}+). To‘liq AI baholash uchun GEMINI_API_KEY ni kiriting.`,
           strengths: ['Mavzu doirasida yozilgan', `So‘zlar soni: ${wordCount}`],
-          improvements: ['Muhit o‘zgaruvchilariga GEMINI_API_KEY ni qo‘shing'],
+          improvements: ['Railway Variables bo‘limida GEMINI_API_KEY ni sozlang'],
           sampleUpgrade: responseText.slice(0, 220) + '...'
         }
       });
@@ -486,7 +422,7 @@ app.post('/api/ai/evaluate-writing', authenticate, async (req, res) => {
   }
 });
 
-app.post('/api/ai/evaluate-speaking', authenticate, async (req, res) => {
+app.post('/api/ai/evaluate-speaking', authenticate, rateLimit(60 * 1000, 12), async (req, res) => {
   try {
     const { part, prompt, transcript } = req.body;
     if (!transcript || transcript.trim().length < 15) {
@@ -501,7 +437,7 @@ app.post('/api/ai/evaluate-speaking', authenticate, async (req, res) => {
           lexicalResource: 6.5,
           grammaticalRange: 6.5,
           pronunciation: 6.5,
-          summaryUz: 'GEMINI_API_KEY sozlanmagan. To‘liq AI Speaking tahlili uchun GEMINI_API_KEY qo‘shing.',
+          summaryUz: 'GEMINI_API_KEY sozlanmagan. To‘liq AI Speaking tahlili uchun Railway Variables ga GEMINI_API_KEY qo‘shing.',
           strengths: ['Javob mantiqiy tuzilgan'],
           improvements: ['Murakkab bog‘lovchilar va idiomatik iboralardan ko‘proq foydalaning'],
           band8Sample: 'In my view, integrating structured digital tools into daily study routines significantly enhances long-term retention...'
@@ -576,77 +512,50 @@ app.post(
   requireAdmin,
   upload.fields([
     { name: 'pdfFile', maxCount: 1 },
-    { name: 'audioFile', maxCount: 1 },
-    { name: 'imageFile', maxCount: 1 }
+    { name: 'audioFile', maxCount: 1 }
   ]),
   async (req, res) => {
     try {
-      const { exam, section, part, customTitle, durationMinutes, rawText, rawTextFallback, adminComment } = req.body;
-      const sourceText = (rawText || rawTextFallback || '').trim();
+      const { exam, section, part, customTitle, durationMinutes, rawTextFallback } = req.body;
+      if (!exam || !section || !part) {
+        return res.status(400).json({ error: 'Imtihon turi (IELTS/SAT), bo‘lim va qismni tanlang.' });
+      }
 
       const pdfFile = req.files && req.files.pdfFile ? req.files.pdfFile[0] : null;
       const audioFile = req.files && req.files.audioFile ? req.files.audioFile[0] : null;
-      const imageFile = req.files && req.files.imageFile ? req.files.imageFile[0] : null;
+
+      if (!pdfFile && !rawTextFallback) {
+        return res.status(400).json({ error: 'PDF savollar faylini yuklang (yoki matn kiriting).' });
+      }
 
       const audioUrl = audioFile ? `/uploads/audio/${audioFile.filename}` : '';
-      const imageUrl = imageFile ? `/uploads/images/${imageFile.filename}` : '';
-
       const ai = getGeminiClient();
+
       if (!ai) {
-        return res.status(500).json({ error: 'GEMINI_API_KEY sozlanmagan (.env yoki Railway Variables ni tekshiring).' });
+        return res.status(500).json({
+          error: 'GEMINI_API_KEY sozlanmagan. PDF faylni AI orqali testga aylantirish uchun Railway Variables da GEMINI_API_KEY ni kiriting.'
+        });
       }
 
       const partsPayload = [];
-
       if (pdfFile) {
         const pdfBytes = fs.readFileSync(pdfFile.path);
         partsPayload.push({
-          inlineData: { mimeType: 'application/pdf', data: pdfBytes.toString('base64') }
+          inlineData: {
+            mimeType: 'application/pdf',
+            data: pdfBytes.toString('base64')
+          }
         });
-      }
-
-      if (imageFile) {
-        const imgBytes = fs.readFileSync(imageFile.path);
-        partsPayload.push({
-          inlineData: { mimeType: imageFile.mimetype, data: imgBytes.toString('base64') }
-        });
-      }
-
-      if (sourceText) {
-        partsPayload.push({
-          text: `Source Exam Material:\n${sourceText}`
-        });
-      }
-
-      if (partsPayload.length === 0 && !audioFile) {
-        return res.status(400).json({ error: 'Kamida PDF fayl, rasm, audio yoki matn kiriting.' });
       }
 
       const instructionPrompt = `You are an expert academic assessment digitizer for PeakMock.
-Convert the attached exam document/image/text into a clean, structured interactive test JSON object for ${exam} (${section} - ${part}).
-${adminComment ? `\nAdmin Special Instructions/Comment:\n${adminComment}` : ''}
-
+Convert the attached ${exam} ${section} (${part}) exam document into a clean, structured interactive test JSON object.
 Rules:
-- For multiple-choice or True/False/Not Given questions, put choices in "options" (e.g., ["A. ...", "B. ..."] or ["TRUE", "FALSE", "NOT GIVEN"]) and the correct answer in "answer".
-- For "Choose TWO/THREE letters" questions, either create a single question with "type": "multi", "maxSelect": 2, and "answer": "B, D" OR separate questions with their respective single answer.
-- For gap-filling or short-answer questions, set "type": "gap_fill", leave "options": [], and put the exact expected short answer in "answer".
-Return ONLY valid JSON with this exact schema:
-{
-  "passage": "Reading passage text if applicable, otherwise empty string",
-  "transcript": "Listening transcript if applicable, otherwise empty string",
-  "prompt": "Writing or Speaking task prompt if applicable, otherwise empty string",
-  "minWords": 150,
-  "questions": [
-    {
-      "id": 1,
-      "type": "mcq",
-      "prompt": "Question text",
-      "options": ["A. Option 1", "B. Option 2"],
-      "answer": "A",
-      "explanation": "Brief explanation"
-    }
-  ]
-}`;
+1. Extract the full reading passage (if Reading or SAT R&W) or listening transcript/notes (if Listening) or task prompt (if Writing/Speaking).
+2. For Reading, Listening, and SAT sections, extract all multiple-choice or True/False/Not Given questions with exact options (prefixed with "A. ", "B. ", "C. ", "D. " for MCQ, or ["TRUE", "FALSE", "NOT GIVEN"] for TFNG), the single correct answer key (e.g., "A", "B", "C", "D", or "TRUE"), and a concise explanation.
+3. For Writing or Speaking sections, put the full essay/cue-card prompt in "prompt" and set "questions" to an empty array [].
+4. Title should be "${customTitle || `${exam} ${section} - ${part}`}".
+${rawTextFallback ? `\nAdditional source text provided by Admin:\n${rawTextFallback}` : ''}`;
 
       partsPayload.push({ text: instructionPrompt });
 
@@ -654,41 +563,66 @@ Return ONLY valid JSON with this exact schema:
         model: GEMINI_MODEL,
         contents: partsPayload,
         config: {
-          responseMimeType: 'application/json'
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              passage: { type: Type.STRING },
+              transcript: { type: Type.STRING },
+              prompt: { type: Type.STRING },
+              minWords: { type: Type.INTEGER },
+              questions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    type: { type: Type.STRING },
+                    passage: { type: Type.STRING },
+                    prompt: { type: Type.STRING },
+                    options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    answer: { type: Type.STRING },
+                    explanation: { type: Type.STRING }
+                  },
+                  required: ['id', 'type', 'prompt', 'options', 'answer', 'explanation']
+                }
+              }
+            },
+            required: ['title', 'questions']
+          }
         }
       });
 
-      const rawJsonText = (aiResponse.text || '{}')
-        .replace(/^```json\s*/i, '')
-        .replace(/```\s*$/i, '')
-        .trim();
-
-      const structured = JSON.parse(rawJsonText);
-
-      const normalizedQuestions = (structured.questions || []).map((q, idx) => ({
-        id: q.id || idx + 1,
-        type: q.type || (Array.isArray(q.options) && q.options.length > 0 ? 'mcq' : 'gap_fill'),
-        prompt: q.prompt || q.question || `Question ${idx + 1}`,
-        options: Array.isArray(q.options) ? q.options : [],
-        answer: q.answer || '',
-        explanation: q.explanation || ''
-      }));
+      const structured = JSON.parse(aiResponse.text);
+      const defaultDur =
+        Number(durationMinutes) ||
+        (exam === 'SAT'
+          ? section === 'Math'
+            ? 35
+            : 32
+          : section === 'Reading'
+          ? 20
+          : section === 'Writing'
+          ? part === 'Task 1'
+            ? 20
+            : 40
+          : 10);
 
       const newTest = {
-        id: `${(exam || 'test').toLowerCase()}-${Date.now()}`,
+        id: `${exam.toLowerCase()}-${Date.now()}`,
         exam,
         section,
         part,
-        title: (customTitle && customTitle.trim()) || `${exam} ${section} — ${part}`,
-        durationMinutes: Number(durationMinutes) || 20,
+        title: customTitle || structured.title || `${exam} ${section} — ${part}`,
+        durationMinutes: defaultDur,
         passage: structured.passage || '',
         transcript: structured.transcript || '',
         prompt: structured.prompt || '',
-        minWords: structured.minWords || 150,
+        minWords: structured.minWords || (part === 'Task 1' ? 150 : 250),
         audioUrl,
-        imageUrl,
-        questions: normalizedQuestions,
-        createdBy: req.user ? req.user.email : 'admin',
+        questions: Array.isArray(structured.questions) ? structured.questions : [],
+        createdBy: req.user.email,
         createdAt: new Date().toISOString()
       };
 
@@ -696,22 +630,17 @@ Return ONLY valid JSON with this exact schema:
       db.tests.unshift(newTest);
       saveDB(db);
 
-      return res.status(201).json({
-        success: true,
-        message: 'Test muvaffaqiyatli yaratildi va bazaga qo‘shildi!',
+      res.json({
+        message: 'Fayl Gemini 3 Flash AI tomonidan muvaffaqiyatli test formatiga o‘tkazildi va bazaga saqlandi!',
         test: newTest
       });
-    } catch (error) {
-      console.error('AI Test Digitizer Error:', error);
-      return res.status(500).json({
-        success: false,
-        error: error.message || 'Testni generatsiya qilishda xatolik yuz berdi'
-      });
+    } catch (err) {
+      console.error('Admin import error:', err);
+      res.status(500).json({ error: 'PDF ni testga o‘tkazishda xatolik: ' + err.message });
     }
   }
 );
 
-// SPA Fallback
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
