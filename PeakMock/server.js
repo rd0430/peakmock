@@ -754,4 +754,12 @@ app.get('*', (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`PeakMock server running on port ${PORT} | AI Model: ${GEMINI_MODEL}`);
+  
+  // Launch autonomous PeakMock Telegram Bot AI Agent
+  try {
+    const { startTelegramAgent } = require('./bot');
+    startTelegramAgent();
+  } catch (botErr) {
+    console.warn('Telegram AI Agent could not start:', botErr.message);
+  }
 });
