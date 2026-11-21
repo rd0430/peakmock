@@ -64,16 +64,34 @@ async function tgRequest(method, data = {}) {
       res.on('data', c => body += c);
       res.on('end', () => {
         try {
-          resolve(JSON.parse(body));
+          const parsed = JSON.parse(body);
+          if (!parsed.ok) {
+            console.warn(`Telegram API error [${method}]:`, parsed.description || body);
+          }
+          resolve(parsed);
         } catch (e) {
           resolve({ ok: false, error: body });
         }
       });
     });
-    req.on('error', reject);
+    req.on('error', (err) => {
+      console.warn(`Telegram request network error [${method}]:`, err.message);
+      reject(err);
+    });
     req.write(payload);
     req.end();
   });
+}
+
+function getSiteInlineKeyboard(testId) {
+  const buttons = [];
+  if (SITE_URL && SITE_URL.startsWith('https://')) {
+    buttons.push([{ text: '🌐 Saytda Ko‘rish', url: SITE_URL }]);
+  }
+  if (testId) {
+    buttons.push([{ text: '🗑 Testni O‘chirish', callback_data: `del_${testId}` }]);
+  }
+  return buttons.length > 0 ? { inline_keyboard: buttons } : undefined;
 }
 
 // Download file from Telegram
@@ -362,6 +380,7 @@ async function handleTelegramUpdate(update) {
       try { fs.unlinkSync(tempPath); } catch (e) {}
 
       const qCount = createdTest.questions ? createdTest.questions.length : 0;
+      const keyboard = getSiteInlineKeyboard(createdTest.id);
       await tgRequest('sendMessage', {
         chat_id: chatId,
         text: `🎉 <b>Yangi Test Muvaffaqiyatli Tuzildi va Saytga Joylandi!</b>\n\n` +
@@ -370,14 +389,9 @@ async function handleTelegramUpdate(update) {
               `⏳ <b>Vaqt:</b> ${createdTest.durationMinutes} daqiqa (${createdTest.part})\n` +
               `❓ <b>Savollar:</b> ${qCount} ta savol tuzildi\n` +
               `🆔 <b>ID:</b> <code>${createdTest.id}</code>\n\n` +
-              `🌐 <b>Saytda hoziroq yechish:</b> <a href="${SITE_URL}">${SITE_URL}</a>`,
+              `🌐 <b>Saytda hoziroq yechish:</b> ${SITE_URL}`,
         parse_mode: 'HTML',
-        reply_markup: {
-          inline_keyboard: [
-            [{ text: '🌐 Saytda Ko‘rish', url: SITE_URL }],
-            [{ text: '🗑 Testni O‘chirish', callback_data: `del_${createdTest.id}` }]
-          ]
-        }
+        reply_markup: keyboard
       });
     } catch (e) {
       await tgRequest('sendMessage', {
@@ -406,6 +420,7 @@ async function handleTelegramUpdate(update) {
       const createdTest = await processFileAndCreateTest(tempPath, 'Writing_Task_1_Graphic.jpg', 'image/jpeg', msg.caption);
       try { fs.unlinkSync(tempPath); } catch (e) {}
 
+      const keyboard = getSiteInlineKeyboard(createdTest.id);
       await tgRequest('sendMessage', {
         chat_id: chatId,
         text: `🎉 <b>IELTS Writing Task 1 Testi Yaratildi!</b>\n\n` +
@@ -413,14 +428,9 @@ async function handleTelegramUpdate(update) {
               `📊 <b>Rasm:</b> Diagramma/grafik rasm sifatida saytga biriktirildi\n` +
               `⏳ <b>Vaqt:</b> ${createdTest.durationMinutes} daqiqa\n` +
               `📝 <b>Topshiriq:</b> ${createdTest.prompt || 'Summarise the main features...'}\n\n` +
-              `🌐 <b>Saytda ochish:</b> <a href="${SITE_URL}">${SITE_URL}</a>`,
+              `🌐 <b>Saytda ochish:</b> ${SITE_URL}`,
         parse_mode: 'HTML',
-        reply_markup: {
-          inline_keyboard: [
-            [{ text: '🌐 Saytda Ko‘rish', url: SITE_URL }],
-            [{ text: '🗑 Testni O‘chirish', callback_data: `del_${createdTest.id}` }]
-          ]
-        }
+        reply_markup: keyboard
       });
     } catch (e) {
       await tgRequest('sendMessage', {
@@ -448,20 +458,16 @@ async function handleTelegramUpdate(update) {
       const createdTest = await processFileAndCreateTest(tempPath, audioObj.file_name || 'Listening_Audio.mp3', audioObj.mime_type || 'audio/mp3', msg.caption);
       try { fs.unlinkSync(tempPath); } catch (e) {}
 
+      const keyboard = getSiteInlineKeyboard(createdTest.id);
       await tgRequest('sendMessage', {
         chat_id: chatId,
         text: `🎉 <b>IELTS Listening Testi Yaratildi!</b>\n\n` +
               `🏷 <b>Sarlavha:</b> ${createdTest.title}\n` +
               `🎧 <b>Audio:</b> Pleyer orqali saytda eshitish uchun yuklandi\n` +
               `❓ <b>Savollar:</b> ${createdTest.questions.length} ta savol\n\n` +
-              `🌐 <b>Saytda ochish:</b> <a href="${SITE_URL}">${SITE_URL}</a>`,
+              `🌐 <b>Saytda ochish:</b> ${SITE_URL}`,
         parse_mode: 'HTML',
-        reply_markup: {
-          inline_keyboard: [
-            [{ text: '🌐 Saytda Ko‘rish', url: SITE_URL }],
-            [{ text: '🗑 Testni O‘chirish', callback_data: `del_${createdTest.id}` }]
-          ]
-        }
+        reply_markup: keyboard
       });
     } catch (e) {
       await tgRequest('sendMessage', {
@@ -479,6 +485,14 @@ async function handleTelegramUpdate(update) {
   if (text === '/start') {
     const db = loadDB();
     const count = db.tests ? db.tests.length : 0;
+    const startKeyboard = {
+      inline_keyboard: [
+        [{ text: '📊 Statistika', callback_data: 'stat' }, { text: '📋 Testlar Ro‘yxati', callback_data: 'list' }]
+      ]
+    };
+    if (SITE_URL && SITE_URL.startsWith('https://')) {
+      startKeyboard.inline_keyboard.unshift([{ text: '🌐 Saytni Ochish', url: SITE_URL }]);
+    }
     await tgRequest('sendMessage', {
       chat_id: chatId,
       text: `👋 <b>Assalomu alaykum, ${senderName}!</b>\n\n` +
@@ -490,12 +504,7 @@ async function handleTelegramUpdate(update) {
             `• 💬 <b>Matn yoki suhbat</b> — saytdagi testlar, natijalar haqida xohlagan narsangizni so‘rashingiz mumkin!\n\n` +
             `Hozirda saytda: <b>${count} ta test</b> mavjud. Sinab ko‘rish uchun fayl yuboring!`,
       parse_mode: 'HTML',
-      reply_markup: {
-        inline_keyboard: [
-          [{ text: '🌐 Saytni Ochish', url: SITE_URL }],
-          [{ text: '📊 Statistika', callback_data: 'stat' }, { text: '📋 Testlar Ro‘yxati', callback_data: 'list' }]
-        ]
-      }
+      reply_markup: startKeyboard
     });
     return;
   }
