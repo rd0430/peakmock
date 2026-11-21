@@ -166,7 +166,7 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-// ================= HEALTH CHECK =================
+// ================= HEALTH & PUBLIC CONFIG =================
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -174,6 +174,13 @@ app.get('/api/health', (req, res) => {
     aiModel: GEMINI_MODEL,
     aiConfigured: Boolean(process.env.GEMINI_API_KEY),
     timestamp: new Date().toISOString()
+  });
+});
+
+app.get('/api/config', (req, res) => {
+  res.json({
+    googleClientId: process.env.GOOGLE_CLIENT_ID || '122617857973-nab161i8ad6vl76fdr77kpee9cp0pal1.apps.googleusercontent.com',
+    adminEmail: ADMIN_EMAIL
   });
 });
 
@@ -243,14 +250,33 @@ app.post('/api/auth/login', rateLimit(60 * 1000, 20), async (req, res) => {
   }
 });
 
-app.post('/api/auth/oauth', rateLimit(60 * 1000, 20), (req, res) => {
+app.post('/api/auth/oauth', rateLimit(60 * 1000, 30), (req, res) => {
   try {
-    const { provider, email, name } = req.body;
-    if (!email || !provider) {
-      return res.status(400).json({ error: 'OAuth ma’lumotlari to‘liq emas.' });
+    const { provider, email, name, picture, credential } = req.body;
+    let userEmail = email;
+    let userName = name;
+    let userPicture = picture;
+
+    // Decode Google JWT ID token if provided by Google Identity Services
+    if (credential) {
+      try {
+        const decoded = jwt.decode(credential);
+        if (decoded && decoded.email) {
+          userEmail = decoded.email;
+          userName = decoded.name || decoded.email.split('@')[0];
+          userPicture = decoded.picture || '';
+        }
+      } catch (decErr) {
+        console.warn('Google credential decoding warning:', decErr);
+      }
     }
-    const normalizedEmail = email.toLowerCase().trim();
-    const cleanName = (name && name.trim()) || normalizedEmail.split('@')[0];
+
+    if (!userEmail) {
+      return res.status(400).json({ error: 'OAuth ma’lumotlari to‘liq emas: email topilmadi.' });
+    }
+
+    const normalizedEmail = userEmail.toLowerCase().trim();
+    const cleanName = (userName && userName.trim()) || normalizedEmail.split('@')[0];
     const db = loadDB();
     let user = db.users.find((u) => u.email === normalizedEmail);
     if (!user) {
@@ -258,14 +284,21 @@ app.post('/api/auth/oauth', rateLimit(60 * 1000, 20), (req, res) => {
         id: `usr_${Date.now()}`,
         name: cleanName,
         email: normalizedEmail,
+        picture: userPicture || '',
         provider: provider === 'apple' ? 'apple' : 'google',
         targetIelts: '8.0',
         targetSat: '1520',
         createdAt: new Date().toISOString()
       };
       db.users.push(user);
-      saveDB(db);
+    } else {
+      if (cleanName && (!user.name || user.name === user.email.split('@')[0])) {
+        user.name = cleanName;
+      }
+      if (userPicture) user.picture = userPicture;
     }
+    saveDB(db);
+
     const token = signToken(user);
     res.json({ token, user: sanitizeUser(user) });
   } catch (err) {

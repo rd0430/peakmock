@@ -17,6 +17,9 @@ const app = {
   ieltsSearchQuery: '',
   satStatusFilter: 'All',
 
+  // Google OAuth Config
+  googleClientId: '122617857973-nab161i8ad6vl76fdr77kpee9cp0pal1.apps.googleusercontent.com',
+
   // Active Test Runner State
   activeTest: null,
   activeTestType: null,
@@ -38,12 +41,60 @@ const app = {
   // ================= APP INITIALIZATION =================
   async init() {
     this.bindGlobalEvents();
+    await this.fetchConfig();
+    this.initGoogleIdentityServices();
     await this.checkAuthStatus();
     await this.loadTests();
     this.renderHubPills();
     this.renderIeltsCards();
     this.renderSatCards();
     this.initAdminExamDefaults();
+  },
+
+  async fetchConfig() {
+    try {
+      const res = await fetch('/api/config');
+      if (res.ok) {
+        const cfg = await res.json();
+        if (cfg.googleClientId) this.googleClientId = cfg.googleClientId;
+      }
+    } catch (e) {
+      console.warn('Config fetch error:', e);
+    }
+  },
+
+  initGoogleIdentityServices() {
+    const tryInitGSI = () => {
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        try {
+          google.accounts.id.initialize({
+            client_id: this.googleClientId,
+            callback: (res) => this.handleGoogleCredentialResponse(res),
+            auto_select: false,
+            cancel_on_tap_outside: true
+          });
+
+          const slot = document.getElementById('googleOfficialBtnSlot');
+          if (slot) {
+            slot.innerHTML = '';
+            google.accounts.id.renderButton(slot, {
+              theme: 'outline',
+              size: 'large',
+              type: 'standard',
+              text: 'continue_with',
+              shape: 'rectangular',
+              logo_alignment: 'left',
+              width: 280
+            });
+          }
+        } catch (err) {
+          console.warn('GIS init error:', err);
+        }
+      } else {
+        setTimeout(tryInitGSI, 400);
+      }
+    };
+    tryInitGSI();
   },
 
   bindGlobalEvents() {
@@ -82,21 +133,93 @@ const app = {
     }
   },
 
+  async handleGoogleCredentialResponse(response) {
+    if (!response || !response.credential) return;
+    try {
+      const res = await fetch('/api/auth/oauth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: 'google',
+          credential: response.credential
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Google avtorizatsiyada xatolik yuz berdi.');
+        return;
+      }
+      this.authToken = data.token;
+      this.currentUser = data.user;
+      localStorage.setItem('peakmock_jwt', data.token);
+      document.getElementById('authGateOverlay').classList.add('hidden');
+      this.updateUserUI();
+      await this.loadTests();
+    } catch (err) {
+      console.error('Credential auth error:', err);
+      alert('Google autentifikatsiyasida xatolik: ' + err.message);
+    }
+  },
+
   triggerGoogleLogin() {
-    // Official Google Sign In Prompt
-    const enteredEmail = prompt('Enter your Google Account email to continue with Google OAuth:', '');
-    if (!enteredEmail || !enteredEmail.includes('@')) {
-      alert('A valid Google email is required to sign in.');
+    // 1. Try Google Identity Services OAuth2 token client (Official Google Sign-In Popup)
+    if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+      try {
+        const client = google.accounts.oauth2.initTokenClient({
+          client_id: this.googleClientId,
+          scope: 'email profile openid',
+          callback: async (tokenResponse) => {
+            if (tokenResponse.error) {
+              console.warn('Google OAuth popup response warning:', tokenResponse);
+              this.fallbackGoogleOAuthPrompt();
+              return;
+            }
+            if (tokenResponse.access_token) {
+              try {
+                const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                  headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
+                });
+                const profile = await infoRes.json();
+                if (profile && profile.email) {
+                  await this.processGoogleOAuth(profile.email, profile.name, profile.picture);
+                  return;
+                }
+              } catch (infoErr) {
+                console.warn('Google userinfo fetch failed:', infoErr);
+              }
+            }
+            this.fallbackGoogleOAuthPrompt();
+          }
+        });
+        client.requestAccessToken({ prompt: 'select_account' });
+        return;
+      } catch (err) {
+        console.warn('Error launching tokenClient:', err);
+      }
+    }
+
+    // 2. Try Google One-Tap prompt
+    if (window.google && window.google.accounts && window.google.accounts.id) {
+      google.accounts.id.prompt();
       return;
     }
 
+    // 3. Fallback prompt if Google services are blocked
+    this.fallbackGoogleOAuthPrompt();
+  },
+
+  fallbackGoogleOAuthPrompt() {
+    const enteredEmail = prompt('Google OAuth: Google akkauntingiz email manzilini kiriting:', '');
+    if (!enteredEmail || !enteredEmail.includes('@')) {
+      alert('Haqiqiy Google pochtasi kiritilishi shart.');
+      return;
+    }
     const cleanEmail = enteredEmail.toLowerCase().trim();
     const suggestedName = cleanEmail.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-
     this.processGoogleOAuth(cleanEmail, suggestedName);
   },
 
-  async processGoogleOAuth(email, name) {
+  async processGoogleOAuth(email, name, picture) {
     try {
       const res = await fetch('/api/auth/oauth', {
         method: 'POST',
@@ -104,6 +227,7 @@ const app = {
         body: JSON.stringify({
           email,
           name,
+          picture,
           provider: 'google'
         })
       });
@@ -129,16 +253,46 @@ const app = {
   updateUserUI() {
     if (!this.currentUser) return;
     const name = this.currentUser.name || 'Candidate';
+    const email = (this.currentUser.email || '').toLowerCase().trim();
     document.getElementById('navAccountText').textContent = name.toUpperCase();
     
     // Update candidate headers if in test
     const candBadge = document.getElementById('cdCandidateName');
     if (candBadge) candBadge.textContent = `Candidate: ${name}`;
 
-    // Admin nav button visibility
-    const adminBtn = document.getElementById('navAdminBtn');
-    if (adminBtn) {
-      adminBtn.style.display = 'inline-flex';
+    // STRICT ADMIN VISIBILITY RULE:
+    // Admin panel faqat va faqat rozimatovdoniyor4@gmail.com ga ko‘rinsin!
+    const isSuperAdmin = (email === 'rozimatovdoniyor4@gmail.com');
+
+    document.querySelectorAll('.admin-nav-link').forEach(btn => {
+      if (isSuperAdmin) {
+        btn.style.setProperty('display', 'inline-flex', 'important');
+      } else {
+        btn.style.setProperty('display', 'none', 'important');
+      }
+    });
+
+    const sidebarAdminBtn = document.getElementById('sidebarAdminBtn');
+    if (sidebarAdminBtn) {
+      sidebarAdminBtn.style.setProperty('display', isSuperAdmin ? 'flex' : 'none', 'important');
+    }
+
+    // Account sidebar updates
+    const nameEl = document.getElementById('sidebarUserName');
+    if (nameEl) nameEl.textContent = name;
+    const emailEl = document.getElementById('sidebarUserEmail');
+    if (emailEl) emailEl.textContent = email;
+    const accFull = document.getElementById('accFullName');
+    if (accFull) accFull.value = name;
+    const accEmail = document.getElementById('accEmail');
+    if (accEmail) accEmail.value = email;
+
+    // Avatar
+    if (this.currentUser.picture) {
+      const avatarContainer = document.getElementById('sidebarAvatar');
+      if (avatarContainer) {
+        avatarContainer.innerHTML = `<img src="${this.currentUser.picture}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" alt="${name}">`;
+      }
     }
   },
 
@@ -202,6 +356,12 @@ const app = {
       document.getElementById('viewSatDashboard').classList.remove('hidden');
       this.renderSatCards();
     } else if (viewName === 'admin') {
+      const email = (this.currentUser && this.currentUser.email) ? this.currentUser.email.toLowerCase().trim() : '';
+      if (email !== 'rozimatovdoniyor4@gmail.com') {
+        alert('Ruxsat etilmagan: Admin panel faqat rozimatovdoniyor4@gmail.com uchun ochiq.');
+        this.switchView(this.currentPlatform === 'IELTS' ? 'ielts-home' : 'sat-dashboard');
+        return;
+      }
       document.getElementById('viewAdmin').classList.remove('hidden');
       this.loadAdminTestsList();
     } else if (viewName === 'account') {
