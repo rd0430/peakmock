@@ -1,419 +1,685 @@
 <!DOCTYPE html>
-<html lang="uz" data-theme="dark">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PeakMock — IELTS &amp; Digital SAT Mock va Practice Platformasi</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PeakMock — Authentic CD IELTS & Digital SAT Preparation</title>
+  <meta name="description" content="Prepare for Computer-Delivered IELTS and Digital SAT with real authentic exam materials, timed simulation, and AI-powered performance analysis.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <!-- TOP NAVIGATION BAR -->
-  <header class="topbar">
-    <div class="brand" id="brandHomeBtn">
-      <div class="brand-badge">PM</div>
-      <span>PeakMock</span>
-    </div>
+  <!-- ================= TOP GLOBAL NAVBAR ================= -->
+  <header class="site-header" id="siteHeader">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="#" class="brand-logo" onclick="app.switchView('ielts-home'); return false;">
+          <div class="logo-avatar">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
+          </div>
+          <span class="logo-text" id="brandTitle">IELTS MATERIALS</span>
+        </a>
 
-    <nav class="nav-links hidden" id="mainNav">
-      <button class="nav-btn active" data-route="hub">Bosh sahifa</button>
-      <button class="nav-btn" data-route="ielts">IELTS</button>
-      <button class="nav-btn" data-route="sat">SAT (Bluebook)</button>
-      <button class="nav-btn" data-route="profile">Profil</button>
-      <button class="nav-btn admin-pill hidden" id="adminNavBtn" data-route="admin">Admin Studio</button>
-    </nav>
+        <!-- Platform Switcher Pill -->
+        <div class="platform-switch">
+          <button class="plat-btn active" id="btnModeIelts" onclick="app.setPlatform('IELTS')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            IELTS
+          </button>
+          <button class="plat-btn" id="btnModeSat" onclick="app.setPlatform('SAT')">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            Digital SAT
+          </button>
+        </div>
+      </div>
 
-    <div class="nav-actions">
-      <button class="icon-btn" id="themeToggleBtn" title="Kun / Tun rejimi">
-        <span id="themeIcon">☀️</span>
-        <span id="themeLabel">Kun rejimi</span>
-      </button>
-      <button class="icon-btn hidden" id="logoutBtn">Chiqish</button>
+      <!-- IELTS Navigation Menu -->
+      <nav class="nav-menu" id="navMenuIelts">
+        <a href="#" class="nav-link active" onclick="app.switchView('ielts-home'); return false;">Home</a>
+        
+        <div class="dropdown">
+          <a href="#" class="nav-link dropdown-toggle" onclick="app.toggleDropdown('dropListening'); return false;">
+            Listening
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </a>
+          <div class="dropdown-menu" id="dropListening">
+            <a href="#" onclick="app.filterIelts('Listening', 'All'); return false;">All</a>
+            <a href="#" onclick="app.filterIelts('Listening', 'Section 1'); return false;">Section 1</a>
+            <a href="#" onclick="app.filterIelts('Listening', 'Section 2'); return false;">Section 2</a>
+            <a href="#" onclick="app.filterIelts('Listening', 'Section 3'); return false;">Section 3</a>
+            <a href="#" onclick="app.filterIelts('Listening', 'Section 4'); return false;">Section 4</a>
+            <a href="#" onclick="app.filterIelts('Listening', 'Full Listening'); return false;">Full Listening</a>
+          </div>
+        </div>
+
+        <div class="dropdown">
+          <a href="#" class="nav-link dropdown-toggle" onclick="app.toggleDropdown('dropReading'); return false;">
+            Reading
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </a>
+          <div class="dropdown-menu" id="dropReading">
+            <a href="#" onclick="app.filterIelts('Reading', 'All'); return false;">All</a>
+            <a href="#" onclick="app.filterIelts('Reading', 'Passage 1'); return false;">Passage 1</a>
+            <a href="#" onclick="app.filterIelts('Reading', 'Passage 2'); return false;">Passage 2</a>
+            <a href="#" onclick="app.filterIelts('Reading', 'Passage 3'); return false;">Passage 3</a>
+            <a href="#" onclick="app.filterIelts('Reading', 'Full Reading'); return false;">Full Reading</a>
+          </div>
+        </div>
+
+        <a href="#" class="nav-link" onclick="app.switchView('ielts-speaking'); return false;">Speaking</a>
+        <a href="#" class="nav-link" onclick="app.switchView('ielts-writing'); return false;">Writing</a>
+        <a href="#" class="nav-link" onclick="app.switchView('ielts-mock'); return false;">Mock</a>
+        <a href="#" class="nav-link" onclick="app.setPlatform('SAT'); return false;">SAT Prep</a>
+      </nav>
+
+      <!-- SAT Navigation Menu -->
+      <nav class="nav-menu hidden" id="navMenuSat">
+        <a href="#" class="nav-link active" onclick="app.switchView('sat-dashboard'); return false;">Practice Papers</a>
+        <a href="#" class="nav-link" onclick="app.filterSat('Reading & Writing'); return false;">Reading & Writing</a>
+        <a href="#" class="nav-link" onclick="app.filterSat('Math'); return false;">Math</a>
+        <a href="#" class="nav-link" onclick="app.switchView('account'); return false;">Study Plan</a>
+      </nav>
+
+      <!-- Account Button / Profile Pill -->
+      <div class="nav-right">
+        <button class="account-btn" id="btnNavAccount" onclick="app.handleAccountClick()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="navAccountText">ACCOUNT</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- ==================== 1. AUTH VIEW ==================== -->
-  <main id="authView" class="auth-wrapper">
-    <div class="auth-card">
-      <div class="auth-header">
-        <div class="brand-badge" style="margin: 0 auto 12px; width: 46px; height: 46px; font-size: 1.2rem;">PM</div>
-        <h1>PeakMock Platformasiga Xush Kelibsiz</h1>
-        <p>IELTS Academic va Digital SAT imtihonlariga professional tayyorgarlik tizimi</p>
+  <!-- ================= MAIN APP CONTAINER ================= -->
+  <main class="main-content" id="mainContent">
+
+    <!-- 1. IELTS HOME / LANDING VIEW -->
+    <section class="view-panel" id="viewIeltsHome">
+      <!-- Dark/Red-glow Hero Section (From Screenshot 3) -->
+      <div class="ielts-landing-hero">
+        <div class="hero-glow"></div>
+        <div class="hero-content">
+          <span class="hero-tag">AUTHENTIC REAL EXAM REPOSITORY</span>
+          <h1 class="hero-title">Prepare for CD IELTS<br><span class="highlight-text">with real authentic exam materials.</span></h1>
+          <p class="hero-desc">Access actual exam passages, listening audio recordings, official band criteria, and accurate computer-delivered exam simulations.</p>
+          <div class="hero-actions">
+            <button class="hero-btn-primary" onclick="app.filterIelts('Listening', 'All')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+              Practice Listening
+            </button>
+            <button class="hero-btn-secondary" onclick="app.filterIelts('Reading', 'All')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              Practice Reading
+            </button>
+          </div>
+        </div>
+
+        <!-- Mini Live Simulator Preview Card -->
+        <div class="sim-preview-wrap">
+          <div class="sim-preview-window">
+            <div class="sim-mac-dots">
+              <span class="dot red"></span>
+              <span class="dot yellow"></span>
+              <span class="dot green"></span>
+              <span class="sim-win-title">Full Reading Test — CD IELTS Simulation</span>
+              <div class="sim-timer-pill">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                60:00
+              </div>
+            </div>
+            <div class="sim-preview-body">
+              <div class="sim-mock-passage">
+                <h4>Passage 1 — The Whale Goes to Court</h4>
+                <p>In 1818, a legal dispute in New York City forced the judicial system to confront a biological question: is a whale a fish? The case, Maurice v. Judd, arose from an 1818 state statute that imposed an inspection fee on fish oil manufactured in or brought into the city...</p>
+              </div>
+              <div class="sim-mock-questions">
+                <div class="sim-q-item">
+                  <span class="sim-q-num">1</span>
+                  <p>What was the central issue in the case of Maurice v. Judd?</p>
+                  <div class="sim-opt-sample active">B. Whether whale oil was subject to inspection fees</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div class="sso-stack">
-        <button type="button" class="sso-btn" id="googleSsoBtn">
-          <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
-          <span>Google orqali davom etish</span>
-        </button>
+      <!-- Real Exam Materials Hub (Screenshot 1: Teal Gradient Banner & Filters) -->
+      <div class="materials-hub-container">
+        <div class="hub-teal-banner" id="hubBanner">
+          <div class="hub-banner-content">
+            <div class="hub-banner-title-row">
+              <div class="hub-banner-icon" id="hubBannerIcon">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+              </div>
+              <div>
+                <h2 id="hubBannerHeading">Listening Real Exam Materials</h2>
+                <p id="hubBannerSubtitle">Practise with authentic IELTS materials. Check your answers and learn with transcripts.</p>
+              </div>
+            </div>
+          </div>
 
-        <button type="button" class="sso-btn apple-btn" id="appleSsoBtn">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
-          <span>iCloud (Apple ID) orqali kirish</span>
-        </button>
+          <div class="hub-banner-progress">
+            <div class="progress-info-row">
+              <span id="hubProgressCount">0 of 18 tests completed</span>
+              <span class="progress-pct" id="hubProgressPct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="hubProgressFill" style="width: 0%"></div>
+            </div>
+            <button class="btn-pick-test" onclick="app.pickRandomTest()">
+              Pick a test for me
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter & Search Bar -->
+        <div class="hub-filter-bar">
+          <div class="hub-search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="ieltsSearchInput" placeholder="Find a topic or test..." oninput="app.searchIelts(this.value)">
+          </div>
+
+          <div class="hub-pills" id="hubFilterPills">
+            <!-- Dynamic section/passage filter pills populated by JS -->
+          </div>
+        </div>
+
+        <!-- Test Cards Grid -->
+        <div class="cards-grid" id="ieltsCardsGrid">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. DIGITAL SAT DASHBOARD (TopTierPrep Screenshot 6 Style) -->
+    <section class="view-panel hidden" id="viewSatDashboard">
+      <div class="sat-dashboard-container">
+        <!-- TopTierPrep Header Bar -->
+        <div class="sat-top-header">
+          <div>
+            <h1 class="sat-page-title">Digital SAT Practice Papers</h1>
+            <p class="sat-page-desc">Complete full-length adaptive practice tests calibrated against official College Board Bluebook standards.</p>
+          </div>
+          <div class="sat-header-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <span>TopTierPrep Engine</span>
+          </div>
+        </div>
+
+        <!-- Tab Status Filters -->
+        <div class="sat-controls-row">
+          <div class="sat-status-tabs">
+            <button class="sat-tab active" onclick="app.setSatStatusFilter('All')">All</button>
+            <button class="sat-tab" onclick="app.setSatStatusFilter('Not Attempted')">Not Attempted</button>
+            <button class="sat-tab" onclick="app.setSatStatusFilter('In Progress')">In Progress</button>
+            <button class="sat-tab" onclick="app.setSatStatusFilter('Completed')">Completed</button>
+          </div>
+
+          <div class="sat-dropdown-filters">
+            <div class="sat-select-wrap">
+              <span class="sat-select-label">Sort By</span>
+              <select id="satSortSelect" onchange="app.renderSatCards()">
+                <option value="paper">Paper order</option>
+                <option value="popular">Most popular</option>
+                <option value="difficulty">Difficulty</option>
+              </select>
+            </div>
+
+            <div class="sat-select-wrap">
+              <span class="sat-select-label">Difficulty</span>
+              <select id="satDiffSelect" onchange="app.renderSatCards()">
+                <option value="All">All Levels</option>
+                <option value="Standard">Standard</option>
+                <option value="Hard">Adaptive (Hard)</option>
+              </select>
+            </div>
+
+            <div class="sat-select-wrap">
+              <span class="sat-select-label">Type</span>
+              <select id="satTypeSelect" onchange="app.renderSatCards()">
+                <option value="All">All Types</option>
+                <option value="Adaptive">Adaptive</option>
+                <option value="Non-Adaptive">Non-Adaptive</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- SAT Cards Grid (Screenshot 6 Layout) -->
+        <div class="sat-cards-grid" id="satCardsGrid">
+          <!-- Populated by app.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ACCOUNT & PROFILE VIEW (Screenshot 2 and 4 Style) -->
+    <section class="view-panel hidden" id="viewAccount">
+      <div class="account-page-layout">
+        <!-- Left Sidebar (From Screenshot 2 & 4) -->
+        <aside class="account-sidebar">
+          <div class="user-brief-card">
+            <div class="user-brief-avatar" id="sidebarAvatar">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            <div class="user-brief-info">
+              <h4 id="sidebarUserName">rozimatovdoniyor4</h4>
+              <p id="sidebarUserEmail">rozimatovdoniyor4@gmail.com</p>
+            </div>
+          </div>
+
+          <nav class="account-menu">
+            <button class="account-menu-item" onclick="app.setAccountTab('overview')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+              Overview
+            </button>
+            <button class="account-menu-item active" onclick="app.setAccountTab('account')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Account
+            </button>
+            <button class="account-menu-item" onclick="app.setAccountTab('history')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
+              History
+            </button>
+            <button class="account-menu-item" onclick="app.setAccountTab('learning')">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              Learning progress
+            </button>
+            <button class="account-menu-item" onclick="app.logout()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+              Log out
+            </button>
+          </nav>
+        </aside>
+
+        <!-- Right Main Panel -->
+        <div class="account-main-panel">
+          <div class="account-page-header">
+            <h2>Account</h2>
+            <p>Update your profile details here. The account page keeps your form data and profile image saved for the currently signed-in email.</p>
+          </div>
+
+          <!-- Official Stamp Card (From Screenshot 4) -->
+          <div class="premium-access-box">
+            <div class="access-info">
+              <h3>Premium Test Access</h3>
+              <p>Approved candidate account. Full access to real exam passages, audio transcribing, and adaptive scoring.</p>
+            </div>
+            <div class="stamp-approved">
+              <span class="stamp-border"></span>
+              <span class="stamp-label">APPROVED</span>
+              <span class="stamp-sub">IELTSMATERIALS.UZ</span>
+            </div>
+          </div>
+
+          <!-- Profile Form -->
+          <div class="profile-card">
+            <form id="profileForm" onsubmit="app.saveProfile(event)">
+              <div class="profile-form-grid">
+                <div class="form-group">
+                  <label>Full Name <span class="required">*</span></label>
+                  <input type="text" id="profFullName" placeholder="Your full name" required>
+                </div>
+
+                <div class="form-group">
+                  <label>Username <span class="required">*</span></label>
+                  <input type="text" id="profUsername" placeholder="username" required>
+                </div>
+
+                <div class="form-group">
+                  <label>Date Of Birth</label>
+                  <input type="date" id="profDob">
+                </div>
+
+                <div class="form-group">
+                  <label>E-Mail <span class="required">*</span></label>
+                  <input type="email" id="profEmail" readonly>
+                </div>
+
+                <div class="form-group">
+                  <label>Phone Number</label>
+                  <input type="tel" id="profPhone" placeholder="+998 90 123 45 67">
+                </div>
+
+                <div class="form-group">
+                  <label>Target IELTS Band</label>
+                  <select id="profTargetIelts">
+                    <option value="7.0">7.0 Band</option>
+                    <option value="7.5">7.5 Band</option>
+                    <option value="8.0" selected>8.0 Band</option>
+                    <option value="8.5">8.5 Band</option>
+                    <option value="9.0">9.0 Band</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label>Target SAT Score</label>
+                  <select id="profTargetSat">
+                    <option value="1400">1400+</option>
+                    <option value="1480">1480+</option>
+                    <option value="1520" selected>1520+</option>
+                    <option value="1560">1560+</option>
+                    <option value="1600">1600 (Perfect)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn-save-profile">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                  Save Profile Details
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- History Section within Account -->
+          <div class="account-history-wrap" id="accountHistoryWrap">
+            <h3 class="history-title">Recent Test Attempts</h3>
+            <div class="history-list" id="accountHistoryList">
+              <!-- Rendered via JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. COMPUTER-DELIVERED (CD) IELTS SIMULATION TEST RUNNER -->
+    <section class="test-runner-panel hidden" id="viewTestRunnerIelts">
+      <!-- CD IELTS Top Navigation Bar -->
+      <div class="cd-header">
+        <div class="cd-header-left">
+          <span class="cd-candidate-badge" id="cdCandidateName">Candidate: Doniyor Rozimatov</span>
+          <span class="cd-test-title" id="cdTestTitle">IELTS Reading Test</span>
+        </div>
+
+        <div class="cd-header-center">
+          <div class="cd-timer-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            <span id="cdTimerDisplay">20:00</span>
+          </div>
+          <button class="cd-btn-hide-time" onclick="app.toggleTimerVisibility()">Hide</button>
+        </div>
+
+        <div class="cd-header-right">
+          <button class="cd-tool-btn" onclick="app.toggleReviewFlag()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
+            <span id="cdFlagLabel">Review</span>
+          </button>
+          <button class="cd-tool-btn" onclick="app.exitTest()">Exit</button>
+        </div>
       </div>
 
-      <div class="divider">yoki email va parol orqali</div>
+      <!-- Split Test Workspace (Passage / Questions) -->
+      <div class="cd-workspace">
+        <div class="cd-passage-pane" id="cdPassagePane">
+          <div class="cd-passage-content" id="cdPassageContent">
+            <!-- Full text injected by JS -->
+          </div>
+        </div>
 
-      <div class="auth-tabs">
-        <button type="button" class="auth-tab active" id="tabLoginBtn">Kirish (Login)</button>
-        <button type="button" class="auth-tab" id="tabRegisterBtn">Ro‘yxatdan o‘tish</button>
+        <div class="cd-divider" id="cdPaneDivider"></div>
+
+        <div class="cd-questions-pane" id="cdQuestionsPane">
+          <div class="cd-questions-inner" id="cdQuestionsInner">
+            <!-- Question prompt and options injected by JS -->
+          </div>
+        </div>
       </div>
 
-      <form id="authForm">
-        <div class="form-group hidden" id="regNameGroup">
-          <label class="form-label">To‘liq ism-familiya</label>
-          <input type="text" class="input" id="authNameInput" placeholder="Ismingizni kiriting" />
+      <!-- Bottom Question Navigation Bar -->
+      <div class="cd-footer">
+        <div class="cd-footer-left">
+          <span class="cd-section-indicator" id="cdSectionIndicator">Passage 1</span>
         </div>
-        <div class="form-group">
-          <label class="form-label">Elektron pochta (Email)</label>
-          <input type="email" class="input" id="authEmailInput" required placeholder="name@gmail.com" />
+        <div class="cd-nav-numbers" id="cdNavNumbers">
+          <!-- Question buttons (1..13 or 1..40) -->
         </div>
-        <div class="form-group">
-          <label class="form-label">Parol</label>
-          <input type="password" class="input" id="authPasswordInput" required placeholder="Kamida 6 ta belgi" />
+        <div class="cd-footer-right">
+          <button class="cd-btn-nav" id="cdBtnPrev" onclick="app.prevQuestion()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button class="cd-btn-nav" id="cdBtnNext" onclick="app.nextQuestion()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button class="cd-btn-finish" onclick="app.finishTest()">Finish Test</button>
         </div>
-        <div id="authErrorBox" class="hidden" style="color: var(--danger); font-size: 0.85rem; margin-bottom: 12px; font-weight: 600;"></div>
-        <button type="submit" class="btn btn-primary" style="width: 100%;" id="authSubmitBtn">Tizimga kirish</button>
-      </form>
+      </div>
+    </section>
+
+    <!-- 5. DIGITAL SAT BLUEBOOK TEST RUNNER -->
+    <section class="test-runner-panel hidden" id="viewTestRunnerSat">
+      <div class="sat-runner-header">
+        <div class="sat-runner-left">
+          <span class="sat-module-pill" id="satRunnerModuleLabel">Section 1: Reading and Writing</span>
+          <span class="sat-dir-pill">Module 1 of 2</span>
+        </div>
+
+        <div class="sat-runner-center">
+          <div class="sat-timer-widget">
+            <span id="satTimerDisplay">32:00</span>
+            <button class="sat-timer-toggle" onclick="app.toggleSatTimer()">Hide</button>
+          </div>
+        </div>
+
+        <div class="sat-runner-right">
+          <button class="sat-tool-btn" onclick="app.openSatFormulaSheet()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/></svg>
+            Reference
+          </button>
+          <button class="sat-tool-btn" onclick="app.toggleSatCalculator()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><line x1="8" x2="16" y1="12" y2="12"/><line x1="12" x2="12" y1="8" y2="16"/></svg>
+            Calculator
+          </button>
+          <button class="sat-tool-btn" onclick="app.toggleSatFlag()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
+            <span id="satFlagLabel">For Review</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sat-runner-body">
+        <div class="sat-prompt-card" id="satRunnerPromptCard">
+          <!-- Discrete passage and prompt -->
+        </div>
+      </div>
+
+      <div class="sat-runner-footer">
+        <div class="sat-footer-info">
+          <span id="satQuestionCounter">Question 1 of 5</span>
+        </div>
+        <div class="sat-footer-buttons">
+          <button class="sat-btn-back" onclick="app.prevSatQuestion()">Back</button>
+          <button class="sat-btn-next" onclick="app.nextSatQuestion()">Next</button>
+          <button class="sat-btn-submit" onclick="app.finishSatTest()">Submit Module</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. TEST RESULT & ANALYSIS MODAL -->
+    <div class="modal-backdrop hidden" id="modalResult">
+      <div class="result-modal-box">
+        <div class="result-modal-header">
+          <div class="result-badge-row">
+            <span class="result-badge-exam" id="resExamBadge">IELTS READING</span>
+            <span class="result-badge-date" id="resDateBadge">Completed just now</span>
+          </div>
+          <h2 id="resTitle">Test Evaluation Summary</h2>
+        </div>
+
+        <div class="result-score-banner">
+          <div class="score-circle">
+            <span class="score-big" id="resScoreBig">8.5</span>
+            <span class="score-sub" id="resScoreSub">Band Score</span>
+          </div>
+          <div class="score-metrics">
+            <div class="metric-item">
+              <span class="metric-label">Correct Answers</span>
+              <span class="metric-val" id="resCorrectCount">5 / 5</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Accuracy</span>
+              <span class="metric-val" id="resAccuracy">100%</span>
+            </div>
+            <div class="metric-item">
+              <span class="metric-label">Time Spent</span>
+              <span class="metric-val" id="resTimeSpent">14m 20s</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="result-questions-breakdown" id="resBreakdownList">
+          <!-- Populated with question analysis -->
+        </div>
+
+        <div class="result-modal-actions">
+          <button class="btn-res-close" onclick="app.closeResultModal()">Back to Dashboard</button>
+        </div>
+      </div>
     </div>
+
   </main>
 
-  <!-- ==================== 2. BENTO GRID MAIN HUB VIEW ==================== -->
-  <section id="hubView" class="container hidden">
-    <div class="bento-dashboard">
-      <!-- HERO TILE -->
-      <div class="bento-hero">
-        <div>
-          <span class="exam-tag tag-ielts">PeakMock 2.0 • AI Powered</span>
-          <h1 id="hubWelcomeTitle">Xush kelibsiz, Nomzod!</h1>
-          <p>Real imtihon muhitiga moslashtirilgan IELTS va Digital SAT simulyatorlari, Gemini 3 Flash AI baholash tizimi va batafsil natijalar tahlili.</p>
-        </div>
-        <div style="display: flex; flex-wrap: wrap; gap: 12px;">
-          <button class="btn btn-primary" onclick="navigateTo('ielts')">IELTS Bo‘limi →</button>
-          <button class="btn btn-sat" onclick="navigateTo('sat')">SAT Bluebook →</button>
-        </div>
-      </div>
-
-      <!-- TARGETS & LIVE STATS BENTO TILE -->
-      <div class="bento-stats-tile">
-        <div>
-          <span class="exam-tag tag-sat" style="margin-bottom: 6px;">Maqsad va Statistika</span>
-          <h3 style="font-size: 1.15rem; font-weight: 800;">Shaxsiy Ko‘rsatkichlar</h3>
-        </div>
-        <div class="mini-stat-grid" id="hubMiniStats">
-          <div class="mini-stat-box">
-            <div class="mini-stat-val" id="hubTargetIelts">8.0</div>
-            <div class="mini-stat-lbl">Maqsadli IELTS</div>
-          </div>
-          <div class="mini-stat-box">
-            <div class="mini-stat-val" style="color: var(--accent-sat);" id="hubTargetSat">1520</div>
-            <div class="mini-stat-lbl">Maqsadli SAT</div>
-          </div>
-          <div class="mini-stat-box">
-            <div class="mini-stat-val" id="hubTotalTests">0</div>
-            <div class="mini-stat-lbl">Jami Testlar</div>
-          </div>
-          <div class="mini-stat-box">
-            <div class="mini-stat-val" style="color: var(--warning);" id="hubStrictCount">0</div>
-            <div class="mini-stat-lbl">Strict Mock</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- IELTS BENTO CARD -->
-      <div class="exam-card bento-exam-ielts">
-        <div>
-          <span class="exam-tag tag-ielts">Academic &amp; General</span>
-          <h2>IELTS Mock &amp; Practice</h2>
-          <p>To‘liq 4 bo‘limli simulyator: Reading (Passage 1–3), Listening (Part 1–4), Writing (Task 1–2) va Speaking (Part 1–3). Strict Mock rejimida qat’iy 60 daqiqalik taymer va AI Assistent baholashi.</p>
-          <div class="feature-pills">
-            <span class="pill">Reading 60 min Strict</span>
-            <span class="pill">Writing 60 min + AI</span>
-            <span class="pill">Speaking AI Examiner</span>
-            <span class="pill">Mixed Practice</span>
-          </div>
-        </div>
-        <button class="btn btn-primary" onclick="navigateTo('ielts')">IELTS Platformasini Ochish</button>
-      </div>
-
-      <!-- SAT BENTO CARD -->
-      <div class="exam-card bento-exam-sat">
-        <div>
-          <span class="exam-tag tag-sat">College Board Bluebook Style</span>
-          <h2>Digital SAT Simulator</h2>
-          <p>Haqiqiy Bluebook interfeysiga asoslangan ikki oynali ekran, ichki ilmiy kalkulyator, formulalar jadvali (Reference Sheet), javoblarni chizish (Eliminator) va 400–1600 ballik baholash.</p>
-          <div class="feature-pills">
-            <span class="pill">R&amp;W Module 1 &amp; 2 (32m)</span>
-            <span class="pill">Math Module 1 &amp; 2 (35m)</span>
-            <span class="pill">Bluebook UI + Kalkulyator</span>
-            <span class="pill">Mixed Practice</span>
-          </div>
-        </div>
-        <button class="btn btn-sat" onclick="navigateTo('sat')">SAT Bluebookni Ochish</button>
-      </div>
-
-      <!-- RECENT ACTIVITY BENTO TILE -->
-      <div class="card bento-history" style="margin-bottom: 0;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-          <h3 style="font-size: 1.1rem; font-weight: 700;">So‘nggi topshirilgan imtihonlar tarixi</h3>
-          <button class="btn btn-outline btn-sm" onclick="navigateTo('profile')">Barcha natijalar</button>
-        </div>
-        <div id="hubHistoryTableWrap"></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== 3. IELTS WORKSPACE ==================== -->
-  <section id="ieltsView" class="workspace-layout hidden">
-    <aside class="fixed-sidebar">
-      <div style="padding: 4px 10px 14px; border-bottom: 1px solid rgba(148,163,184,0.16);">
-        <div style="font-size: 0.75rem; color: var(--accent-primary); font-weight: 700; text-transform: uppercase;">PeakMock Engine</div>
-        <div style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">IELTS Academic</div>
-      </div>
-
-      <div class="sidebar-section-label">Bo‘limlar (Hover / Bosish)</div>
-
-      <div class="sidebar-group" id="grp-reading">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-reading')">
-          <span>📖 Reading</span>
-          <span>▾</span>
-        </button>
-        <div class="sidebar-submenu">
-          <button class="submenu-btn" onclick="startIeltsPart('Reading', 'Passage 1')">Passage 1</button>
-          <button class="submenu-btn" onclick="startIeltsPart('Reading', 'Passage 2')">Passage 2</button>
-          <button class="submenu-btn" onclick="startIeltsPart('Reading', 'Passage 3')">Passage 3</button>
-        </div>
-      </div>
-
-      <div class="sidebar-group" id="grp-listening">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-listening')">
-          <span>🎧 Listening</span>
-          <span>▾</span>
-        </button>
-        <div class="sidebar-submenu">
-          <button class="submenu-btn" onclick="startIeltsPart('Listening', 'Part 1')">Part 1</button>
-          <button class="submenu-btn" onclick="startIeltsPart('Listening', 'Part 2')">Part 2</button>
-          <button class="submenu-btn" onclick="startIeltsPart('Listening', 'Part 3')">Part 3</button>
-          <button class="submenu-btn" onclick="startIeltsPart('Listening', 'Part 4')">Part 4</button>
-        </div>
-      </div>
-
-      <div class="sidebar-group" id="grp-writing">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-writing')">
-          <span>✍️ Writing (AI)</span>
-          <span>▾</span>
-        </button>
-        <div class="sidebar-submenu">
-          <button class="submenu-btn" onclick="startIeltsPart('Writing', 'Task 1')">Task 1 (Report)</button>
-          <button class="submenu-btn" onclick="startIeltsPart('Writing', 'Task 2')">Task 2 (Essay)</button>
-        </div>
-      </div>
-
-      <div class="sidebar-group" id="grp-speaking">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-speaking')">
-          <span>🎙️ Speaking (AI)</span>
-          <span>▾</span>
-        </button>
-        <div class="sidebar-submenu">
-          <button class="submenu-btn" onclick="startIeltsPart('Speaking', 'Part 1')">Part 1 (Intro)</button>
-          <button class="submenu-btn" onclick="startIeltsPart('Speaking', 'Part 2')">Part 2 (Cue Card)</button>
-          <button class="submenu-btn" onclick="startIeltsPart('Speaking', 'Part 3')">Part 3 (Discussion)</button>
-        </div>
-      </div>
-
-      <div class="sidebar-section-label">Imtihon Rejimlari</div>
-
-      <button type="button" class="sidebar-item" onclick="openIeltsStrictMockHub()">
-        <span>⏱️ Mock (Strict Rejim)</span>
+  <!-- ================= TOPTIERPREP DUAL-COLUMN AUTH MODAL ================= -->
+  <!-- Screenshot 5 Exact Design: Left Form / Right Blue Brand Canvas -->
+  <div class="modal-backdrop hidden" id="modalAuth">
+    <div class="auth-modal-wrapper">
+      <!-- Close button -->
+      <button class="auth-modal-close" onclick="app.closeAuthModal()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
 
-      <button type="button" class="sidebar-item" onclick="openIeltsMixedPracticeBuilder()">
-        <span>🧩 Practise (Mixed)</span>
-      </button>
-
-      <button type="button" class="sidebar-item" onclick="renderIeltsHistoryView()">
-        <span>📊 IELTS Tarixi</span>
-      </button>
-    </aside>
-
-    <main class="workspace-main" id="ieltsWorkspaceContent"></main>
-  </section>
-
-  <!-- ==================== 4. SAT BLUEBOOK WORKSPACE ==================== -->
-  <section id="satView" class="workspace-layout hidden">
-    <aside class="fixed-sidebar">
-      <div style="padding: 4px 10px 14px; border-bottom: 1px solid rgba(148,163,184,0.16);">
-        <div style="font-size: 0.75rem; color: var(--accent-sat); font-weight: 700; text-transform: uppercase;">Bluebook Engine</div>
-        <div style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">Digital SAT</div>
-      </div>
-
-      <div class="sidebar-section-label">Bo‘limlar (Hover / Bosish)</div>
-
-      <div class="sidebar-group" id="grp-sat-rw">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-sat-rw')">
-          <span>📚 Reading &amp; Writing</span>
-          <span>▾</span>
-        </button>
-        <div class="sidebar-submenu">
-          <button class="submenu-btn" onclick="startSatModule('Reading & Writing', 'Module 1', false)">Module 1 (32 min)</button>
-          <button class="submenu-btn" onclick="startSatModule('Reading & Writing', 'Module 2', false)">Module 2 (32 min)</button>
-        </div>
-      </div>
-
-      <div class="sidebar-group" id="grp-sat-math">
-        <button type="button" class="sidebar-item" onclick="toggleSidebarGroup('grp-sat-math')">
-          <span>📐 Math</span>
-          <span>▾</span>
-        </button>
-        <div class="sidebar-submenu">
-          <button class="submenu-btn" onclick="startSatModule('Math', 'Module 1', false)">Module 1 (35 min)</button>
-          <button class="submenu-btn" onclick="startSatModule('Math', 'Module 2', false)">Module 2 (35 min)</button>
-        </div>
-      </div>
-
-      <div class="sidebar-section-label">Imtihon Rejimlari</div>
-
-      <button type="button" class="sidebar-item" onclick="openSatStrictMockHub()">
-        <span>⏱️ SAT Strict Mock</span>
-      </button>
-
-      <button type="button" class="sidebar-item" onclick="openSatMixedPracticeBuilder()">
-        <span>🧩 SAT Mixed Practise</span>
-      </button>
-
-      <button type="button" class="sidebar-item" onclick="renderSatHistoryView()">
-        <span>📊 SAT Tarixi</span>
-      </button>
-    </aside>
-
-    <main class="workspace-main" id="satWorkspaceContent"></main>
-  </section>
-
-  <!-- ==================== 5. PROFILE VIEW ==================== -->
-  <section id="profileView" class="container hidden">
-    <div class="exam-grid">
-      <div class="card">
-        <h2 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 14px;">Shaxsiy Profil</h2>
-        <form id="profileForm">
-          <div class="form-group">
-            <label class="form-label">Ism-familiya</label>
-            <input type="text" class="input" id="profNameInput" />
+      <div class="auth-modal-container">
+        <!-- LEFT COLUMN: AUTH FORM -->
+        <div class="auth-left-col">
+          <!-- Tabs -->
+          <div class="auth-tabs">
+            <button class="auth-tab-btn active" id="tabSignIn" onclick="app.setAuthTab('login')">Sign In</button>
+            <button class="auth-tab-btn" id="tabSignUp" onclick="app.setAuthTab('register')">Sign up</button>
           </div>
-          <div class="form-group">
-            <label class="form-label">Email manzili</label>
-            <input type="email" class="input" id="profEmailInput" disabled />
+
+          <div class="auth-heading-area">
+            <h2 id="authHeading">Welcome back</h2>
+            <p id="authSubheading">Sign in to your account</p>
           </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-            <div class="form-group">
-              <label class="form-label">Maqsadli IELTS Band</label>
-              <input type="text" class="input" id="profIeltsTarget" placeholder="8.0" />
+
+          <!-- OAuth One-Tap Simulation -->
+          <div class="oauth-quick-btn" onclick="app.quickOAuth()">
+            <div class="oauth-g-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
             </div>
-            <div class="form-group">
-              <label class="form-label">Maqsadli SAT Score</label>
-              <input type="text" class="input" id="profSatTarget" placeholder="1520" />
+            <div class="oauth-text">
+              <span class="oauth-title">Continue as Doniyor</span>
+              <span class="oauth-email">rozimatovdoniyor4@gmail.com</span>
+            </div>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+
+          <div class="auth-divider">
+            <span>or sign in with email</span>
+          </div>
+
+          <!-- Auth Form -->
+          <form id="authForm" onsubmit="app.submitAuth(event)">
+            <div class="auth-field" id="authNameField" style="display: none;">
+              <label>Full Name</label>
+              <input type="text" id="authNameInput" placeholder="Doniyor Rozimatov">
+            </div>
+
+            <div class="auth-field">
+              <label>Email</label>
+              <input type="email" id="authEmailInput" placeholder="you@example.com" required value="rozimatovdoniyor4@gmail.com">
+            </div>
+
+            <div class="auth-field">
+              <div class="field-label-row">
+                <label>Password</label>
+                <a href="#" class="forgot-link" onclick="alert('Password reset link has been dispatched to your email.'); return false;">Forgot password?</a>
+              </div>
+              <div class="input-with-eye">
+                <input type="password" id="authPasswordInput" placeholder="At least 6 characters" required value="peakmock2026">
+                <button type="button" class="eye-toggle" onclick="app.togglePasswordVisibility()">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="auth-options-row">
+              <label class="remember-label">
+                <input type="checkbox" id="authRemember" checked>
+                <span>Remember me</span>
+              </label>
+            </div>
+
+            <!-- Cloudflare Turnstile Simulator -->
+            <div class="cf-turnstile-box">
+              <div class="cf-spinner-dots">
+                <span></span><span></span><span></span>
+              </div>
+              <span class="cf-text">Verifying...</span>
+              <div class="cf-logo-tag">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="#f48120"><path d="M19.5 13c0-.3-.03-.6-.08-.9l-.02-.1c-.4-1.8-1.9-3.2-3.8-3.4-.6-.1-1.2 0-1.7.2C13.2 7 11.5 5.8 9.5 6 7 6.2 5 8.1 4.7 10.6c-.3.4-.5.9-.6 1.4H4c-1.1 0-2 .9-2 2 0 1.1.9 2 2 2h15.5c1.4 0 2.5-1.1 2.5-2.5 0-1.3-.9-2.3-2.5-2.5z"/></svg>
+                <span>CLOUDFLARE</span>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-auth-submit" id="btnAuthSubmit">Sign in</button>
+          </form>
+
+          <p class="auth-switch-prompt" id="authSwitchPrompt">
+            New to TopTierPrep? <a href="#" onclick="app.setAuthTab('register'); return false;">Create an account</a>
+          </p>
+        </div>
+
+        <!-- RIGHT COLUMN: BLUE BRAND CANVAS (Screenshot 5) -->
+        <div class="auth-right-col">
+          <div class="brand-badge-row">
+            <div class="sat-logo-symbol">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M4 6h16M12 6v14"/></svg>
+            </div>
+            <span class="brand-canvas-name">TopTierPrep</span>
+          </div>
+
+          <div class="canvas-headlines">
+            <h2>Welcome back. Your<br><span class="underline-glow">next points</span> are<br>waiting.</h2>
+            <p>Your study plan, streak and every score are saved. Sign in and pick up exactly where you left off.</p>
+          </div>
+
+          <!-- White Floating Progress Card -->
+          <div class="canvas-stat-card">
+            <div class="stat-card-header">
+              <span class="stat-caption">Your progress so far</span>
+              <span class="stat-pill-delta">+210</span>
+            </div>
+            <div class="stat-score-display">
+              <span class="score-num">1480</span>
+              <span class="score-den">/ 1600</span>
+            </div>
+            <!-- Mini Bar Chart -->
+            <div class="mini-bar-chart">
+              <div class="bar-col" style="height: 35%"></div>
+              <div class="bar-col" style="height: 48%"></div>
+              <div class="bar-col" style="height: 42%"></div>
+              <div class="bar-col" style="height: 60%"></div>
+              <div class="bar-col" style="height: 52%"></div>
+              <div class="bar-col active" style="height: 85%"></div>
             </div>
           </div>
-          <button type="submit" class="btn btn-primary">Ma’lumotlarni saqlash</button>
-          <span id="profSavedMsg" class="hidden" style="margin-left: 10px; color: var(--success); font-weight: 600; font-size: 0.88rem;">Saqlandi!</span>
-        </form>
+
+          <!-- Quick Navigation Tags -->
+          <div class="canvas-pills-row">
+            <span class="c-pill">● Resume your practice test</span>
+            <span class="c-pill">● Today's study plan</span>
+            <span class="c-pill">● Words due for review</span>
+          </div>
+        </div>
       </div>
-
-      <div class="card">
-        <h2 style="font-size: 1.3rem; font-weight: 800; margin-bottom: 14px;">Statistika va Ko‘rsatkichlar</h2>
-        <div class="band-grid" id="profileStatsGrid"></div>
-      </div>
     </div>
-
-    <div class="card">
-      <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 14px;">To‘liq Imtihonlar Tarixi (IELTS &amp; SAT)</h3>
-      <div id="fullHistoryTableWrap"></div>
-    </div>
-  </section>
-
-  <!-- ==================== 6. ADMIN STUDIO VIEW ==================== -->
-  <section id="adminView" class="container hidden">
-    <div class="card" style="border-left: 4px solid var(--warning);">
-      <span class="exam-tag" style="background: var(--warning-soft); color: var(--warning);">Bosh Administrator Paneli</span>
-      <h1 style="font-size: 1.5rem; font-weight: 800;">PeakMock AI Test Generator (Gemini 3 Flash)</h1>
-      <p style="color: var(--text-secondary); font-size: 0.92rem;">PDF savollar yoki CD audio fayllarni yuklang. Tizim bo‘lim va qismni aniqlab, AI yordamida avtomatik interaktiv testga aylantiradi.</p>
-    </div>
-
-    <div class="card">
-      <form id="adminImportForm">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
-          <div class="form-group">
-            <label class="form-label">1. Imtihon Turi</label>
-            <select class="select" id="adminExamSelect" required>
-              <option value="IELTS">IELTS</option>
-              <option value="SAT">SAT (Bluebook)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">2. Qaysi Bo‘lim (Reading / Listening / ...)</label>
-            <select class="select" id="adminSectionSelect" required>
-              <option value="Reading">Reading</option>
-              <option value="Listening">Listening</option>
-              <option value="Writing">Writing</option>
-              <option value="Speaking">Speaking</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">3. Qaysi Qism / Part / Module</label>
-            <select class="select" id="adminPartSelect" required>
-              <option value="Passage 1">Passage 1</option>
-              <option value="Passage 2">Passage 2</option>
-              <option value="Passage 3">Passage 3</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">4. Vaqt limiti (daqiqa)</label>
-            <input type="number" class="input" id="adminDurationInput" value="20" min="1" max="180" />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Test Sarlavhasi (Ixtiyoriy)</label>
-          <input type="text" class="input" id="adminTitleInput" placeholder="Masalan: Cambridge IELTS 19 Test 1 — Reading Passage 1" />
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-          <div class="form-group">
-            <label class="form-label">PDF Savollar Fayli (.pdf)</label>
-            <input type="file" class="input" id="adminPdfInput" accept="application/pdf" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">Listening CD Audio Fayli (.mp3, .wav, .m4a — ixtiyoriy)</label>
-            <input type="file" class="input" id="adminAudioInput" accept="audio/*" />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Yoki matnni to‘g‘ridan-to‘g‘ri kiriting (PDF bo‘lmasa)</label>
-          <textarea class="textarea" id="adminRawTextInput" rows="4" placeholder="Savollar va matnni bu yerga joylashtirishingiz ham mumkin..."></textarea>
-        </div>
-
-        <div id="adminImportStatus" class="hidden" style="margin-bottom: 14px; padding: 12px; border-radius: 8px; font-weight: 600;"></div>
-
-        <button type="submit" class="btn btn-primary" id="adminImportBtn">
-          🤖 AI Assistent orqali Testga Aylantirish va Saqlash
-        </button>
-      </form>
-    </div>
-
-    <div class="card">
-      <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 14px;">Bazadagi Barcha Testlar</h3>
-      <div id="adminTestsListWrap"></div>
-    </div>
-  </section>
-
-  <!-- ==================== MODALS ==================== -->
-  <div id="genericModal" class="modal-backdrop hidden">
-    <div class="modal-card" id="genericModalContent"></div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

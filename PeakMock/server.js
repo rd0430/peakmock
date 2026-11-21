@@ -296,7 +296,7 @@ app.patch('/api/auth/profile', authenticate, (req, res) => {
 });
 
 // ================= TESTS ROUTES =================
-app.get('/api/tests', authenticate, (req, res) => {
+app.get('/api/tests', (req, res) => {
   const { exam, section, part } = req.query;
   const db = loadDB();
   let list = db.tests;
@@ -306,7 +306,7 @@ app.get('/api/tests', authenticate, (req, res) => {
   res.json({ tests: list });
 });
 
-app.get('/api/tests/:id', authenticate, (req, res) => {
+app.get('/api/tests/:id', (req, res) => {
   const db = loadDB();
   const test = db.tests.find((t) => t.id === req.params.id);
   if (!test) return res.status(404).json({ error: 'Test topilmadi.' });
