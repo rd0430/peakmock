@@ -495,6 +495,33 @@ app.get('/api/admin/tests', authenticate, requireAdmin, (req, res) => {
   res.json({ tests: db.tests });
 });
 
+app.post('/api/admin/tests', authenticate, requireAdmin, (req, res) => {
+  const { exam, section, part, title, durationMinutes, passage, transcript, questions, difficulty, badge, paperNumber } = req.body;
+  if (!exam || !section || !title) {
+    return res.status(400).json({ error: 'Imtihon turi, bo‘lim va sarlavha kiritilishi shart.' });
+  }
+  const db = loadDB();
+  const newTest = {
+    id: `${exam.toLowerCase()}-${section.toLowerCase().slice(0, 3)}-${Date.now()}`,
+    exam,
+    section,
+    part: part || 'Section 1',
+    title: title.trim(),
+    durationMinutes: Number(durationMinutes) || 20,
+    passage: passage || '',
+    transcript: transcript || '',
+    difficulty: difficulty || 'Standard',
+    badge: badge || 'Adaptive',
+    paperNumber: paperNumber || 1,
+    questions: Array.isArray(questions) ? questions : [],
+    createdBy: req.user.email,
+    createdAt: new Date().toISOString()
+  };
+  db.tests.unshift(newTest);
+  saveDB(db);
+  res.json({ success: true, test: newTest });
+});
+
 app.delete('/api/admin/tests/:id', authenticate, requireAdmin, (req, res) => {
   const db = loadDB();
   const before = db.tests.length;

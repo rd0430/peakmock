@@ -3,23 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PeakMock — Authentic CD IELTS & Digital SAT Preparation</title>
-  <meta name="description" content="Prepare for Computer-Delivered IELTS and Digital SAT with real authentic exam materials, timed simulation, and AI-powered performance analysis.">
+  <title>PeakMock — Authentic CD IELTS & Digital SAT Simulation Platform</title>
+  <meta name="description" content="PeakMock — Official Computer-Delivered IELTS and Digital SAT simulation platform with authentic exam materials.">
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
+
   <!-- ================= TOP GLOBAL NAVBAR ================= -->
   <header class="site-header" id="siteHeader">
     <div class="nav-container">
       <div class="nav-left">
+        <!-- Brand Logo: PEAKMOCK -->
         <a href="#" class="brand-logo" onclick="app.switchView('ielts-home'); return false;">
           <div class="logo-avatar">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10M6 10h10"/></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m2 20 7-13 5 8 3-5 5 10H2Z"/></svg>
           </div>
-          <span class="logo-text" id="brandTitle">IELTS MATERIALS</span>
+          <span class="logo-text">PEAKMOCK</span>
         </a>
 
         <!-- Platform Switcher Pill -->
@@ -34,6 +36,11 @@
           </button>
         </div>
       </div>
+
+      <!-- Mobile Hamburger Toggle -->
+      <button class="mobile-toggle-btn" id="mobileMenuBtn" onclick="app.toggleMobileMenu()">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
 
       <!-- IELTS Navigation Menu -->
       <nav class="nav-menu" id="navMenuIelts">
@@ -68,18 +75,25 @@
           </div>
         </div>
 
-        <a href="#" class="nav-link" onclick="app.switchView('ielts-speaking'); return false;">Speaking</a>
-        <a href="#" class="nav-link" onclick="app.switchView('ielts-writing'); return false;">Writing</a>
-        <a href="#" class="nav-link" onclick="app.switchView('ielts-mock'); return false;">Mock</a>
-        <a href="#" class="nav-link" onclick="app.setPlatform('SAT'); return false;">SAT Prep</a>
+        <a href="#" class="nav-link" onclick="app.openSpeakingPractice(); return false;">Speaking</a>
+        <a href="#" class="nav-link" onclick="app.openWritingPractice(); return false;">Writing</a>
+        <a href="#" class="nav-link" onclick="app.pickRandomTest(); return false;">Mock</a>
+        <a href="#" class="nav-link admin-nav-link" id="navAdminBtn" onclick="app.switchView('admin'); return false;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          Admin Panel
+        </a>
       </nav>
 
       <!-- SAT Navigation Menu -->
       <nav class="nav-menu hidden" id="navMenuSat">
         <a href="#" class="nav-link active" onclick="app.switchView('sat-dashboard'); return false;">Practice Papers</a>
-        <a href="#" class="nav-link" onclick="app.filterSat('Reading & Writing'); return false;">Reading & Writing</a>
-        <a href="#" class="nav-link" onclick="app.filterSat('Math'); return false;">Math</a>
+        <a href="#" class="nav-link" onclick="app.filterSatSection('Reading & Writing'); return false;">Reading & Writing</a>
+        <a href="#" class="nav-link" onclick="app.filterSatSection('Math'); return false;">Math</a>
         <a href="#" class="nav-link" onclick="app.switchView('account'); return false;">Study Plan</a>
+        <a href="#" class="nav-link admin-nav-link" onclick="app.switchView('admin'); return false;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          Admin Panel
+        </a>
       </nav>
 
       <!-- Account Button / Profile Pill -->
@@ -97,11 +111,10 @@
 
     <!-- 1. IELTS HOME / LANDING VIEW -->
     <section class="view-panel" id="viewIeltsHome">
-      <!-- Dark/Red-glow Hero Section (From Screenshot 3) -->
       <div class="ielts-landing-hero">
         <div class="hero-glow"></div>
         <div class="hero-content">
-          <span class="hero-tag">AUTHENTIC REAL EXAM REPOSITORY</span>
+          <span class="hero-tag">PEAKMOCK REAL EXAM ENGINE</span>
           <h1 class="hero-title">Prepare for CD IELTS<br><span class="highlight-text">with real authentic exam materials.</span></h1>
           <p class="hero-desc">Access actual exam passages, listening audio recordings, official band criteria, and accurate computer-delivered exam simulations.</p>
           <div class="hero-actions">
@@ -116,7 +129,7 @@
           </div>
         </div>
 
-        <!-- Mini Live Simulator Preview Card -->
+        <!-- Simulator Preview Window -->
         <div class="sim-preview-wrap">
           <div class="sim-preview-window">
             <div class="sim-mac-dots">
@@ -146,13 +159,13 @@
         </div>
       </div>
 
-      <!-- Real Exam Materials Hub (Screenshot 1: Teal Gradient Banner & Filters) -->
+      <!-- Real Exam Materials Hub -->
       <div class="materials-hub-container">
         <div class="hub-teal-banner" id="hubBanner">
           <div class="hub-banner-content">
             <div class="hub-banner-title-row">
               <div class="hub-banner-icon" id="hubBannerIcon">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
               </div>
               <div>
                 <h2 id="hubBannerHeading">Listening Real Exam Materials</h2>
@@ -184,7 +197,7 @@
           </div>
 
           <div class="hub-pills" id="hubFilterPills">
-            <!-- Dynamic section/passage filter pills populated by JS -->
+            <!-- Dynamic pills populated by JS -->
           </div>
         </div>
 
@@ -195,18 +208,17 @@
       </div>
     </section>
 
-    <!-- 2. DIGITAL SAT DASHBOARD (TopTierPrep Screenshot 6 Style) -->
+    <!-- 2. DIGITAL SAT DASHBOARD -->
     <section class="view-panel hidden" id="viewSatDashboard">
       <div class="sat-dashboard-container">
-        <!-- TopTierPrep Header Bar -->
         <div class="sat-top-header">
           <div>
             <h1 class="sat-page-title">Digital SAT Practice Papers</h1>
             <p class="sat-page-desc">Complete full-length adaptive practice tests calibrated against official College Board Bluebook standards.</p>
           </div>
           <div class="sat-header-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            <span>TopTierPrep Engine</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 20 7-13 5 8 3-5 5 10H2Z"/></svg>
+            <span>PeakMock Adaptive Engine</span>
           </div>
         </div>
 
@@ -249,25 +261,144 @@
           </div>
         </div>
 
-        <!-- SAT Cards Grid (Screenshot 6 Layout) -->
+        <!-- SAT Cards Grid -->
         <div class="sat-cards-grid" id="satCardsGrid">
           <!-- Populated by app.js -->
         </div>
       </div>
     </section>
 
-    <!-- 3. ACCOUNT & PROFILE VIEW (Screenshot 2 and 4 Style) -->
+    <!-- 3. ADMIN PANEL (TEST CREATOR & QUESTION BUILDER) -->
+    <section class="view-panel hidden" id="viewAdmin">
+      <div class="admin-panel-container">
+        <div class="admin-top-bar">
+          <div>
+            <h1 class="admin-title">PeakMock Admin Studio</h1>
+            <p class="admin-subtitle">Create, configure, and manage authentic mock tests with custom question types.</p>
+          </div>
+          <button class="btn-admin-view-tests" onclick="app.toggleAdminListView()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
+            <span id="adminToggleListText">View All Tests in DB</span>
+          </button>
+        </div>
+
+        <!-- Admin Table of Existing Tests -->
+        <div class="admin-table-wrap hidden" id="adminTableWrap">
+          <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 16px;">Active Tests Database</h3>
+          <div class="admin-table-scroll">
+            <table class="admin-tests-table">
+              <thead>
+                <tr>
+                  <th>Exam</th>
+                  <th>Section / Part</th>
+                  <th>Title</th>
+                  <th>Questions</th>
+                  <th>Duration</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminTestsTableBody">
+                <!-- Populated via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Test Creator Form -->
+        <div class="admin-creator-card" id="adminCreatorCard">
+          <h2 class="creator-heading">Create New Mock Test</h2>
+          <form id="adminTestForm" onsubmit="app.submitNewTest(event)">
+            <div class="admin-form-grid">
+              <div class="form-group">
+                <label>Exam Type <span class="required">*</span></label>
+                <select id="admExam" onchange="app.onAdminExamChange()" required>
+                  <option value="IELTS">IELTS</option>
+                  <option value="SAT">Digital SAT</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Section <span class="required">*</span></label>
+                <select id="admSection" required>
+                  <option value="Reading">Reading</option>
+                  <option value="Listening">Listening</option>
+                  <option value="Writing">Writing</option>
+                  <option value="Speaking">Speaking</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label>Part / Module / Paper # <span class="required">*</span></label>
+                <input type="text" id="admPart" placeholder="e.g. Passage 1, Section 2, Paper #5" required value="Passage 1">
+              </div>
+
+              <div class="form-group">
+                <label>Duration (Minutes) <span class="required">*</span></label>
+                <input type="number" id="admDuration" min="1" max="180" value="20" required>
+              </div>
+
+              <div class="form-group full-width">
+                <label>Test Title <span class="required">*</span></label>
+                <input type="text" id="admTitle" placeholder="e.g. The Architecture of Roman Aqueducts" required>
+              </div>
+
+              <div class="form-group full-width">
+                <label>Reading Passage / Essay Prompt / Listening Transcript</label>
+                <textarea id="admPassage" rows="6" placeholder="Paste full passage text or transcript here..."></textarea>
+              </div>
+            </div>
+
+            <!-- QUESTION BUILDER SECTION -->
+            <div class="question-builder-container">
+              <div class="qb-header">
+                <div>
+                  <h3 class="qb-title">Question Configuration</h3>
+                  <p class="qb-subtitle">Choose the question format and enter answer keys and detailed explanations.</p>
+                </div>
+                <div class="qb-add-control">
+                  <select id="admQuestionTypeSelect">
+                    <option value="mcq">Multiple Choice (MCQ: A, B, C, D)</option>
+                    <option value="tfng">True / False / Not Given (TFNG)</option>
+                    <option value="ynng">Yes / No / Not Given (YNNG)</option>
+                    <option value="gap_fill">Gap Fill / Short Answer</option>
+                    <option value="matching">Matching Headings / Features</option>
+                  </select>
+                  <button type="button" class="btn-add-q" onclick="app.addAdminQuestion()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Add Question
+                  </button>
+                </div>
+              </div>
+
+              <!-- List of added questions -->
+              <div class="qb-questions-list" id="admQuestionsList">
+                <!-- Dynamically added question items -->
+              </div>
+            </div>
+
+            <div class="admin-submit-row">
+              <button type="submit" class="btn-save-test">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Publish Test to Database
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ACCOUNT & PROFILE VIEW -->
     <section class="view-panel hidden" id="viewAccount">
       <div class="account-page-layout">
-        <!-- Left Sidebar (From Screenshot 2 & 4) -->
+        <!-- Left Sidebar -->
         <aside class="account-sidebar">
           <div class="user-brief-card">
             <div class="user-brief-avatar" id="sidebarAvatar">
               <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             </div>
             <div class="user-brief-info">
-              <h4 id="sidebarUserName">rozimatovdoniyor4</h4>
-              <p id="sidebarUserEmail">rozimatovdoniyor4@gmail.com</p>
+              <h4 id="sidebarUserName">Candidate</h4>
+              <p id="sidebarUserEmail">student@gmail.com</p>
             </div>
           </div>
 
@@ -284,10 +415,6 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
               History
             </button>
-            <button class="account-menu-item" onclick="app.setAccountTab('learning')">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-              Learning progress
-            </button>
             <button class="account-menu-item" onclick="app.logout()">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
               Log out
@@ -298,20 +425,19 @@
         <!-- Right Main Panel -->
         <div class="account-main-panel">
           <div class="account-page-header">
-            <h2>Account</h2>
-            <p>Update your profile details here. The account page keeps your form data and profile image saved for the currently signed-in email.</p>
+            <h2>Candidate Profile</h2>
+            <p>Your study plan, test history and target scores are synchronized across all modules.</p>
           </div>
 
-          <!-- Official Stamp Card (From Screenshot 4) -->
+          <!-- Official Stamp Card -->
           <div class="premium-access-box">
             <div class="access-info">
-              <h3>Premium Test Access</h3>
-              <p>Approved candidate account. Full access to real exam passages, audio transcribing, and adaptive scoring.</p>
+              <h3>Verified Student Access</h3>
+              <p>Active candidate membership. Full unrestricted access to all authentic CD IELTS and Digital SAT simulations.</p>
             </div>
             <div class="stamp-approved">
-              <span class="stamp-border"></span>
               <span class="stamp-label">APPROVED</span>
-              <span class="stamp-sub">IELTSMATERIALS.UZ</span>
+              <span class="stamp-sub">PEAKMOCK 2026</span>
             </div>
           </div>
 
@@ -330,18 +456,8 @@
                 </div>
 
                 <div class="form-group">
-                  <label>Date Of Birth</label>
-                  <input type="date" id="profDob">
-                </div>
-
-                <div class="form-group">
                   <label>E-Mail <span class="required">*</span></label>
                   <input type="email" id="profEmail" readonly>
-                </div>
-
-                <div class="form-group">
-                  <label>Phone Number</label>
-                  <input type="tel" id="profPhone" placeholder="+998 90 123 45 67">
                 </div>
 
                 <div class="form-group">
@@ -362,7 +478,7 @@
                     <option value="1480">1480+</option>
                     <option value="1520" selected>1520+</option>
                     <option value="1560">1560+</option>
-                    <option value="1600">1600 (Perfect)</option>
+                    <option value="1600">1600</option>
                   </select>
                 </div>
               </div>
@@ -370,15 +486,15 @@
               <div class="form-actions">
                 <button type="submit" class="btn-save-profile">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                  Save Profile Details
+                  Save Profile Changes
                 </button>
               </div>
             </form>
           </div>
 
-          <!-- History Section within Account -->
+          <!-- History Section -->
           <div class="account-history-wrap" id="accountHistoryWrap">
-            <h3 class="history-title">Recent Test Attempts</h3>
+            <h3 class="history-title">Test Attempt History</h3>
             <div class="history-list" id="accountHistoryList">
               <!-- Rendered via JS -->
             </div>
@@ -387,13 +503,12 @@
       </div>
     </section>
 
-    <!-- 4. COMPUTER-DELIVERED (CD) IELTS SIMULATION TEST RUNNER -->
+    <!-- 5. CD IELTS TEST RUNNER -->
     <section class="test-runner-panel hidden" id="viewTestRunnerIelts">
-      <!-- CD IELTS Top Navigation Bar -->
       <div class="cd-header">
         <div class="cd-header-left">
-          <span class="cd-candidate-badge" id="cdCandidateName">Candidate: Doniyor Rozimatov</span>
-          <span class="cd-test-title" id="cdTestTitle">IELTS Reading Test</span>
+          <span class="cd-candidate-badge" id="cdCandidateName">Candidate</span>
+          <span class="cd-test-title" id="cdTestTitle">IELTS Test</span>
         </div>
 
         <div class="cd-header-center">
@@ -413,31 +528,21 @@
         </div>
       </div>
 
-      <!-- Split Test Workspace (Passage / Questions) -->
       <div class="cd-workspace">
         <div class="cd-passage-pane" id="cdPassagePane">
-          <div class="cd-passage-content" id="cdPassageContent">
-            <!-- Full text injected by JS -->
-          </div>
+          <div class="cd-passage-content" id="cdPassageContent"></div>
         </div>
-
         <div class="cd-divider" id="cdPaneDivider"></div>
-
         <div class="cd-questions-pane" id="cdQuestionsPane">
-          <div class="cd-questions-inner" id="cdQuestionsInner">
-            <!-- Question prompt and options injected by JS -->
-          </div>
+          <div class="cd-questions-inner" id="cdQuestionsInner"></div>
         </div>
       </div>
 
-      <!-- Bottom Question Navigation Bar -->
       <div class="cd-footer">
         <div class="cd-footer-left">
           <span class="cd-section-indicator" id="cdSectionIndicator">Passage 1</span>
         </div>
-        <div class="cd-nav-numbers" id="cdNavNumbers">
-          <!-- Question buttons (1..13 or 1..40) -->
-        </div>
+        <div class="cd-nav-numbers" id="cdNavNumbers"></div>
         <div class="cd-footer-right">
           <button class="cd-btn-nav" id="cdBtnPrev" onclick="app.prevQuestion()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
@@ -450,7 +555,7 @@
       </div>
     </section>
 
-    <!-- 5. DIGITAL SAT BLUEBOOK TEST RUNNER -->
+    <!-- 6. DIGITAL SAT BLUEBOOK RUNNER -->
     <section class="test-runner-panel hidden" id="viewTestRunnerSat">
       <div class="sat-runner-header">
         <div class="sat-runner-left">
@@ -476,20 +581,19 @@
           </button>
           <button class="sat-tool-btn" onclick="app.toggleSatFlag()">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
-            <span id="satFlagLabel">For Review</span>
+            <span>Review</span>
           </button>
+          <button class="sat-tool-btn" onclick="app.exitTest()">Exit</button>
         </div>
       </div>
 
       <div class="sat-runner-body">
-        <div class="sat-prompt-card" id="satRunnerPromptCard">
-          <!-- Discrete passage and prompt -->
-        </div>
+        <div class="sat-prompt-card" id="satRunnerPromptCard"></div>
       </div>
 
       <div class="sat-runner-footer">
         <div class="sat-footer-info">
-          <span id="satQuestionCounter">Question 1 of 5</span>
+          <span id="satQuestionCounter">Question 1</span>
         </div>
         <div class="sat-footer-buttons">
           <button class="sat-btn-back" onclick="app.prevSatQuestion()">Back</button>
@@ -499,21 +603,21 @@
       </div>
     </section>
 
-    <!-- 6. TEST RESULT & ANALYSIS MODAL -->
+    <!-- 7. RESULT MODAL -->
     <div class="modal-backdrop hidden" id="modalResult">
       <div class="result-modal-box">
         <div class="result-modal-header">
           <div class="result-badge-row">
-            <span class="result-badge-exam" id="resExamBadge">IELTS READING</span>
-            <span class="result-badge-date" id="resDateBadge">Completed just now</span>
+            <span class="result-badge-exam" id="resExamBadge">PEAKMOCK EXAM</span>
+            <span class="result-badge-date" id="resDateBadge">Completed</span>
           </div>
-          <h2 id="resTitle">Test Evaluation Summary</h2>
+          <h2 id="resTitle">Performance Evaluation</h2>
         </div>
 
         <div class="result-score-banner">
           <div class="score-circle">
             <span class="score-big" id="resScoreBig">8.5</span>
-            <span class="score-sub" id="resScoreSub">Band Score</span>
+            <span class="score-sub" id="resScoreSub">Score</span>
           </div>
           <div class="score-metrics">
             <div class="metric-item">
@@ -531,9 +635,7 @@
           </div>
         </div>
 
-        <div class="result-questions-breakdown" id="resBreakdownList">
-          <!-- Populated with question analysis -->
-        </div>
+        <div class="result-questions-breakdown" id="resBreakdownList"></div>
 
         <div class="result-modal-actions">
           <button class="btn-res-close" onclick="app.closeResultModal()">Back to Dashboard</button>
@@ -543,139 +645,31 @@
 
   </main>
 
-  <!-- ================= TOPTIERPREP DUAL-COLUMN AUTH MODAL ================= -->
-  <!-- Screenshot 5 Exact Design: Left Form / Right Blue Brand Canvas -->
-  <div class="modal-backdrop hidden" id="modalAuth">
-    <div class="auth-modal-wrapper">
-      <!-- Close button -->
-      <button class="auth-modal-close" onclick="app.closeAuthModal()">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-
-      <div class="auth-modal-container">
-        <!-- LEFT COLUMN: AUTH FORM -->
-        <div class="auth-left-col">
-          <!-- Tabs -->
-          <div class="auth-tabs">
-            <button class="auth-tab-btn active" id="tabSignIn" onclick="app.setAuthTab('login')">Sign In</button>
-            <button class="auth-tab-btn" id="tabSignUp" onclick="app.setAuthTab('register')">Sign up</button>
-          </div>
-
-          <div class="auth-heading-area">
-            <h2 id="authHeading">Welcome back</h2>
-            <p id="authSubheading">Sign in to your account</p>
-          </div>
-
-          <!-- OAuth One-Tap Simulation -->
-          <div class="oauth-quick-btn" onclick="app.quickOAuth()">
-            <div class="oauth-g-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
-            </div>
-            <div class="oauth-text">
-              <span class="oauth-title">Continue as Doniyor</span>
-              <span class="oauth-email">rozimatovdoniyor4@gmail.com</span>
-            </div>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
-          </div>
-
-          <div class="auth-divider">
-            <span>or sign in with email</span>
-          </div>
-
-          <!-- Auth Form -->
-          <form id="authForm" onsubmit="app.submitAuth(event)">
-            <div class="auth-field" id="authNameField" style="display: none;">
-              <label>Full Name</label>
-              <input type="text" id="authNameInput" placeholder="Doniyor Rozimatov">
-            </div>
-
-            <div class="auth-field">
-              <label>Email</label>
-              <input type="email" id="authEmailInput" placeholder="you@example.com" required value="rozimatovdoniyor4@gmail.com">
-            </div>
-
-            <div class="auth-field">
-              <div class="field-label-row">
-                <label>Password</label>
-                <a href="#" class="forgot-link" onclick="alert('Password reset link has been dispatched to your email.'); return false;">Forgot password?</a>
-              </div>
-              <div class="input-with-eye">
-                <input type="password" id="authPasswordInput" placeholder="At least 6 characters" required value="peakmock2026">
-                <button type="button" class="eye-toggle" onclick="app.togglePasswordVisibility()">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                </button>
-              </div>
-            </div>
-
-            <div class="auth-options-row">
-              <label class="remember-label">
-                <input type="checkbox" id="authRemember" checked>
-                <span>Remember me</span>
-              </label>
-            </div>
-
-            <!-- Cloudflare Turnstile Simulator -->
-            <div class="cf-turnstile-box">
-              <div class="cf-spinner-dots">
-                <span></span><span></span><span></span>
-              </div>
-              <span class="cf-text">Verifying...</span>
-              <div class="cf-logo-tag">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="#f48120"><path d="M19.5 13c0-.3-.03-.6-.08-.9l-.02-.1c-.4-1.8-1.9-3.2-3.8-3.4-.6-.1-1.2 0-1.7.2C13.2 7 11.5 5.8 9.5 6 7 6.2 5 8.1 4.7 10.6c-.3.4-.5.9-.6 1.4H4c-1.1 0-2 .9-2 2 0 1.1.9 2 2 2h15.5c1.4 0 2.5-1.1 2.5-2.5 0-1.3-.9-2.3-2.5-2.5z"/></svg>
-                <span>CLOUDFLARE</span>
-              </div>
-            </div>
-
-            <button type="submit" class="btn-auth-submit" id="btnAuthSubmit">Sign in</button>
-          </form>
-
-          <p class="auth-switch-prompt" id="authSwitchPrompt">
-            New to TopTierPrep? <a href="#" onclick="app.setAuthTab('register'); return false;">Create an account</a>
-          </p>
+  <!-- ================= MANDATORY GOOGLE AUTH GATEWAY ================= -->
+  <!-- Strict requirement: Login is strictly mandatory before accessing tests; ONLY Google Sign-In; no hardcoded emails -->
+  <div class="auth-gate-overlay" id="authGateOverlay">
+    <div class="google-auth-card">
+      <div class="gate-logo-row">
+        <div class="logo-avatar">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m2 20 7-13 5 8 3-5 5 10H2Z"/></svg>
         </div>
+        <span class="gate-logo-title">PEAKMOCK</span>
+      </div>
 
-        <!-- RIGHT COLUMN: BLUE BRAND CANVAS (Screenshot 5) -->
-        <div class="auth-right-col">
-          <div class="brand-badge-row">
-            <div class="sat-logo-symbol">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M4 6h16M12 6v14"/></svg>
-            </div>
-            <span class="brand-canvas-name">TopTierPrep</span>
-          </div>
+      <h2 class="gate-heading">Sign in to continue</h2>
+      <p class="gate-sub">Access authentic CD IELTS and Digital SAT practice tests, timed simulators, and personal analytics.</p>
 
-          <div class="canvas-headlines">
-            <h2>Welcome back. Your<br><span class="underline-glow">next points</span> are<br>waiting.</h2>
-            <p>Your study plan, streak and every score are saved. Sign in and pick up exactly where you left off.</p>
-          </div>
+      <!-- Clean Official Google Sign-In Button -->
+      <div class="google-btn-wrapper">
+        <button class="btn-google-official" onclick="app.triggerGoogleLogin()">
+          <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+          <span>Sign in with Google</span>
+        </button>
+      </div>
 
-          <!-- White Floating Progress Card -->
-          <div class="canvas-stat-card">
-            <div class="stat-card-header">
-              <span class="stat-caption">Your progress so far</span>
-              <span class="stat-pill-delta">+210</span>
-            </div>
-            <div class="stat-score-display">
-              <span class="score-num">1480</span>
-              <span class="score-den">/ 1600</span>
-            </div>
-            <!-- Mini Bar Chart -->
-            <div class="mini-bar-chart">
-              <div class="bar-col" style="height: 35%"></div>
-              <div class="bar-col" style="height: 48%"></div>
-              <div class="bar-col" style="height: 42%"></div>
-              <div class="bar-col" style="height: 60%"></div>
-              <div class="bar-col" style="height: 52%"></div>
-              <div class="bar-col active" style="height: 85%"></div>
-            </div>
-          </div>
-
-          <!-- Quick Navigation Tags -->
-          <div class="canvas-pills-row">
-            <span class="c-pill">● Resume your practice test</span>
-            <span class="c-pill">● Today's study plan</span>
-            <span class="c-pill">● Words due for review</span>
-          </div>
-        </div>
+      <div class="gate-security-notice">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Encrypted Google OAuth 2.0 Authentication</span>
       </div>
     </div>
   </div>

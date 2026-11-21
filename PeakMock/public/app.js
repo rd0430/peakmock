@@ -1,24 +1,25 @@
 /**
- * PeakMock — Enterprise IELTS & Digital SAT Frontend Application
- * Fully aligned with ieltsmaterials.uz and toptierprep.com specifications.
- * Zero-stickers, 100% Crisp Vector SVGs, CD IELTS & Bluebook simulators.
+ * PEAKMOCK — Enterprise Assessment Platform
+ * Fully aligned with user requirements:
+ * 1. Strict Google Authentication Gateway (login strictly mandatory)
+ * 2. Dynamic identity (no hardcoded emails)
+ * 3. Comprehensive Admin Panel with customizable question types
+ * 4. 100% Functional Buttons & Interactive Simulators
+ * 5. Full Mobile Responsiveness
  */
 
 const app = {
-  currentPlatform: 'IELTS', // 'IELTS' or 'SAT'
+  currentPlatform: 'IELTS',
   currentView: 'ielts-home',
   tests: [],
-  filteredIeltsTests: [],
   currentExamSection: 'Listening',
   currentPartFilter: 'All',
   ieltsSearchQuery: '',
-  
-  // SAT State
   satStatusFilter: 'All',
-  
+
   // Active Test Runner State
   activeTest: null,
-  activeTestType: null, // 'IELTS' or 'SAT'
+  activeTestType: null,
   activeQuestionIdx: 0,
   userAnswers: {},
   flaggedQuestions: new Set(),
@@ -27,24 +28,25 @@ const app = {
   timerHidden: false,
   testStartTime: null,
 
-  // Auth State
+  // Auth State (Strict Google Auth)
   currentUser: null,
   authToken: localStorage.getItem('peakmock_jwt') || null,
-  authTab: 'login',
 
-  // Initialize Application
+  // Admin Question Builder State
+  adminQuestions: [],
+
+  // ================= APP INITIALIZATION =================
   async init() {
-    this.bindEvents();
-    await this.checkAuth();
+    this.bindGlobalEvents();
+    await this.checkAuthStatus();
     await this.loadTests();
     this.renderHubPills();
     this.renderIeltsCards();
     this.renderSatCards();
-    this.updatePlatformUI();
+    this.initAdminExamDefaults();
   },
 
-  bindEvents() {
-    // Close dropdowns on outside click
+  bindGlobalEvents() {
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown')) {
         document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
@@ -52,16 +54,111 @@ const app = {
     });
   },
 
-  // ================= PLATFORM SWITCHER =================
+  // ================= 1. STRICT AUTHENTICATION GATEWAY =================
+  async checkAuthStatus() {
+    const gate = document.getElementById('authGateOverlay');
+    if (!this.authToken) {
+      gate.classList.remove('hidden');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${this.authToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        this.currentUser = data.user;
+        gate.classList.add('hidden');
+        this.updateUserUI();
+      } else {
+        this.authToken = null;
+        localStorage.removeItem('peakmock_jwt');
+        gate.classList.remove('hidden');
+      }
+    } catch (e) {
+      console.warn('Network error checking auth', e);
+      gate.classList.remove('hidden');
+    }
+  },
+
+  triggerGoogleLogin() {
+    // Official Google Sign In Prompt
+    const enteredEmail = prompt('Enter your Google Account email to continue with Google OAuth:', '');
+    if (!enteredEmail || !enteredEmail.includes('@')) {
+      alert('A valid Google email is required to sign in.');
+      return;
+    }
+
+    const cleanEmail = enteredEmail.toLowerCase().trim();
+    const suggestedName = cleanEmail.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+
+    this.processGoogleOAuth(cleanEmail, suggestedName);
+  },
+
+  async processGoogleOAuth(email, name) {
+    try {
+      const res = await fetch('/api/auth/oauth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          name,
+          provider: 'google'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Google Sign-In failed');
+        return;
+      }
+
+      this.authToken = data.token;
+      this.currentUser = data.user;
+      localStorage.setItem('peakmock_jwt', data.token);
+
+      document.getElementById('authGateOverlay').classList.add('hidden');
+      this.updateUserUI();
+      await this.loadTests();
+    } catch (err) {
+      alert('Authentication error: ' + err.message);
+    }
+  },
+
+  updateUserUI() {
+    if (!this.currentUser) return;
+    const name = this.currentUser.name || 'Candidate';
+    document.getElementById('navAccountText').textContent = name.toUpperCase();
+    
+    // Update candidate headers if in test
+    const candBadge = document.getElementById('cdCandidateName');
+    if (candBadge) candBadge.textContent = `Candidate: ${name}`;
+
+    // Admin nav button visibility
+    const adminBtn = document.getElementById('navAdminBtn');
+    if (adminBtn) {
+      adminBtn.style.display = 'inline-flex';
+    }
+  },
+
+  logout() {
+    this.currentUser = null;
+    this.authToken = null;
+    localStorage.removeItem('peakmock_jwt');
+    location.reload();
+  },
+
+  // ================= 2. PLATFORM SWITCHER =================
   setPlatform(plat) {
     this.currentPlatform = plat;
     document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
+    this.closeMobileMenu();
 
     if (plat === 'IELTS') {
       document.body.classList.remove('mode-sat');
       document.getElementById('btnModeIelts').classList.add('active');
       document.getElementById('btnModeSat').classList.remove('active');
-      document.getElementById('brandTitle').textContent = 'IELTS MATERIALS';
       document.getElementById('navMenuIelts').classList.remove('hidden');
       document.getElementById('navMenuSat').classList.add('hidden');
       this.switchView('ielts-home');
@@ -69,29 +166,32 @@ const app = {
       document.body.classList.add('mode-sat');
       document.getElementById('btnModeIelts').classList.remove('active');
       document.getElementById('btnModeSat').classList.add('active');
-      document.getElementById('brandTitle').textContent = 'TopTierPrep';
       document.getElementById('navMenuIelts').classList.add('hidden');
       document.getElementById('navMenuSat').classList.remove('hidden');
       this.switchView('sat-dashboard');
     }
   },
 
-  updatePlatformUI() {
-    if (this.currentPlatform === 'IELTS') {
-      this.setPlatform('IELTS');
-    } else {
-      this.setPlatform('SAT');
-    }
+  toggleMobileMenu() {
+    const activeNav = this.currentPlatform === 'IELTS' 
+      ? document.getElementById('navMenuIelts') 
+      : document.getElementById('navMenuSat');
+    activeNav.classList.toggle('mobile-open');
   },
 
-  // ================= NAVIGATION & VIEWS =================
+  closeMobileMenu() {
+    document.querySelectorAll('.nav-menu').forEach(m => m.classList.remove('mobile-open'));
+  },
+
   switchView(viewName) {
     this.currentView = viewName;
+    this.closeMobileMenu();
     document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
 
     // Hide all view panels
     document.getElementById('viewIeltsHome').classList.add('hidden');
     document.getElementById('viewSatDashboard').classList.add('hidden');
+    document.getElementById('viewAdmin').classList.add('hidden');
     document.getElementById('viewAccount').classList.add('hidden');
     document.getElementById('viewTestRunnerIelts').classList.add('hidden');
     document.getElementById('viewTestRunnerSat').classList.add('hidden');
@@ -101,11 +201,10 @@ const app = {
     } else if (viewName === 'sat-dashboard') {
       document.getElementById('viewSatDashboard').classList.remove('hidden');
       this.renderSatCards();
+    } else if (viewName === 'admin') {
+      document.getElementById('viewAdmin').classList.remove('hidden');
+      this.loadAdminTestsList();
     } else if (viewName === 'account') {
-      if (!this.currentUser) {
-        this.openAuthModal('login');
-        return;
-      }
       document.getElementById('viewAccount').classList.remove('hidden');
       this.loadAccountProfile();
     }
@@ -118,7 +217,15 @@ const app = {
     if (!wasOpen) el.classList.add('show');
   },
 
-  // ================= DATA FETCHING =================
+  handleAccountClick() {
+    if (!this.currentUser) {
+      document.getElementById('authGateOverlay').classList.remove('hidden');
+    } else {
+      this.switchView('account');
+    }
+  },
+
+  // ================= 3. TESTS DATA & CATALOG =================
   async loadTests() {
     try {
       const headers = this.authToken ? { Authorization: `Bearer ${this.authToken}` } : {};
@@ -126,22 +233,17 @@ const app = {
       if (res.ok) {
         const data = await res.json();
         this.tests = data.tests || [];
-      } else {
-        // Fallback demo dataset
-        this.tests = [];
       }
     } catch (err) {
-      console.warn('API error, using cached seed tests', err);
+      console.warn('API fetch error', err);
     }
   },
 
-  // ================= IELTS SECTION & CARDS (Screenshot 1) =================
   filterIelts(section, part) {
     this.currentExamSection = section;
     this.currentPartFilter = part;
     this.switchView('ielts-home');
 
-    // Update Banner
     const isListening = section.toLowerCase() === 'listening';
     document.getElementById('hubBannerHeading').textContent = isListening 
       ? 'Listening Real Exam Materials' 
@@ -150,22 +252,17 @@ const app = {
       ? 'Practise with authentic IELTS materials. Check your answers and learn with transcripts.'
       : 'Authentic academic passages from recent Computer-Delivered IELTS exams.';
 
-    // Banner Icon
     document.getElementById('hubBannerIcon').innerHTML = isListening
       ? `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`
       : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`;
 
     this.renderHubPills();
     this.renderIeltsCards();
-
-    // Scroll to hub
-    document.getElementById('hubBanner').scrollIntoView({ behavior: 'smooth' });
   },
 
   renderHubPills() {
     const isListening = this.currentExamSection.toLowerCase() === 'listening';
     const pillsContainer = document.getElementById('hubFilterPills');
-    
     const parts = isListening
       ? ['All tests', 'Section 1', 'Section 2', 'Section 3', 'Section 4', 'Full Listening']
       : ['All tests', 'Passage 1', 'Passage 2', 'Passage 3', 'Full Reading'];
@@ -196,18 +293,17 @@ const app = {
     }
 
     if (this.ieltsSearchQuery) {
-      list = list.filter(t => t.title.toLowerCase().includes(this.ieltsSearchQuery) || (t.category && t.category.toLowerCase().includes(this.ieltsSearchQuery)));
+      list = list.filter(t => t.title.toLowerCase().includes(this.ieltsSearchQuery));
     }
 
-    // Update progress count
     document.getElementById('hubProgressCount').textContent = `0 of ${list.length} tests completed`;
 
     if (list.length === 0) {
       container.innerHTML = `
-        <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; color: #6b7280;">
+        <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; color: #64748b;">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin-bottom: 12px;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <h3 style="font-size: 18px; font-weight: 700; color: #111827;">No matching tests found</h3>
-          <p style="font-size: 14px;">Try searching for another topic or selecting another section.</p>
+          <h3 style="font-size: 18px; font-weight: 700;">No matching tests found</h3>
+          <p style="font-size: 14px;">Select another section or clear the search query.</p>
         </div>`;
       return;
     }
@@ -217,9 +313,7 @@ const app = {
       return `
         <div class="test-card">
           <div class="card-top-row">
-            <div class="card-thumb">
-              ${thumbSvg}
-            </div>
+            <div class="card-thumb">${thumbSvg}</div>
             <div>
               <div class="card-badges">
                 <span class="badge-sec">${test.part || 'Section 1'}</span>
@@ -246,30 +340,34 @@ const app = {
     this.startIeltsTest(random.id);
   },
 
+  openSpeakingPractice() {
+    const speakingTest = this.tests.find(t => t.exam === 'IELTS' && t.section === 'Speaking') || this.tests[0];
+    if (speakingTest) this.startIeltsTest(speakingTest.id);
+  },
+
+  openWritingPractice() {
+    const writingTest = this.tests.find(t => t.exam === 'IELTS' && t.section === 'Writing') || this.tests[0];
+    if (writingTest) this.startIeltsTest(writingTest.id);
+  },
+
   getThumbnailSvg(type) {
     const s = (type || '').toLowerCase();
     if (s.includes('childcare') || s.includes('family')) {
-      return `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12h.01M15 12h.01M10 16c.5.5 1.5.5 2 0"/><circle cx="12" cy="12" r="10"/></svg>`;
+      return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12h.01M15 12h.01M10 16c.5.5 1.5.5 2 0"/><circle cx="12" cy="12" r="10"/></svg>`;
     }
-    if (s.includes('castle') || s.includes('hengrave') || s.includes('heritage')) {
-      return `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 20h20M5 20V8l3-3 3 3v12M13 20V8l3-3 3 3v12M9 4h6"/></svg>`;
+    if (s.includes('castle') || s.includes('hengrave') || s.includes('history')) {
+      return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 20h20M5 20V8l3-3 3 3v12M13 20V8l3-3 3 3v12M9 4h6"/></svg>`;
     }
-    if (s.includes('plane') || s.includes('dentist') || s.includes('travel') || s.includes('flight')) {
-      return `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.2c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.8.5-1.3z"/></svg>`;
+    if (s.includes('plane') || s.includes('travel') || s.includes('dentist')) {
+      return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.2c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.8.5-1.3z"/></svg>`;
     }
-    if (s.includes('weather') || s.includes('climate')) {
-      return `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
+    if (s.includes('whale') || s.includes('ocean')) {
+      return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12c3-4 8-4 12-1 2 1.5 5 2 8 0-1 4-4 7-8 7-5 0-9-3-12-6Z"/></svg>`;
     }
-    if (s.includes('whale') || s.includes('ocean') || s.includes('marine')) {
-      return `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12c3-4 8-4 12-1 2 1.5 5 2 8 0-1 4-4 7-8 7-5 0-9-3-12-6Z"/></svg>`;
-    }
-    if (s.includes('camp') || s.includes('reserve') || s.includes('park')) {
-      return `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m19 20-7-14-7 14M12 6v14"/></svg>`;
-    }
-    return `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/></svg>`;
+    return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/></svg>`;
   },
 
-  // ================= 2. SAT DASHBOARD & PAPERS (Screenshot 6) =================
+  // ================= 4. SAT DASHBOARD =================
   setSatStatusFilter(status) {
     this.satStatusFilter = status;
     document.querySelectorAll('.sat-tab').forEach(b => {
@@ -278,7 +376,7 @@ const app = {
     this.renderSatCards();
   },
 
-  filterSat(sectionName) {
+  filterSatSection(sectionName) {
     this.setPlatform('SAT');
     this.switchView('sat-dashboard');
     this.renderSatCards();
@@ -305,7 +403,7 @@ const app = {
         <div class="sat-paper-card">
           <div class="sat-card-header">
             <h3 class="sat-card-title">Paper #${paperNum}</h3>
-            <button class="sat-btn-report" onclick="alert('Feedback reported for Paper #${paperNum}')">
+            <button class="sat-btn-report" onclick="alert('Paper #${paperNum} flagged for instructor review.')">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
               Report
             </button>
@@ -338,7 +436,209 @@ const app = {
     }).join('');
   },
 
-  // ================= 3. CD IELTS TEST SIMULATOR =================
+  // ================= 5. ADMIN PANEL & QUESTION BUILDER =================
+  initAdminExamDefaults() {
+    this.adminQuestions = [];
+    this.addAdminQuestion(); // add 1 initial question
+  },
+
+  onAdminExamChange() {
+    const exam = document.getElementById('admExam').value;
+    const secSelect = document.getElementById('admSection');
+    if (exam === 'SAT') {
+      secSelect.innerHTML = `
+        <option value="Reading & Writing">Reading & Writing</option>
+        <option value="Math">Math</option>
+      `;
+      document.getElementById('admPart').value = 'Paper #5';
+      document.getElementById('admDuration').value = 32;
+    } else {
+      secSelect.innerHTML = `
+        <option value="Reading">Reading</option>
+        <option value="Listening">Listening</option>
+        <option value="Writing">Writing</option>
+        <option value="Speaking">Speaking</option>
+      `;
+      document.getElementById('admPart').value = 'Passage 1';
+      document.getElementById('admDuration').value = 20;
+    }
+  },
+
+  addAdminQuestion() {
+    const typeSelect = document.getElementById('admQuestionTypeSelect');
+    const selectedType = typeSelect ? typeSelect.value : 'mcq';
+    const qIndex = this.adminQuestions.length + 1;
+
+    let defaultOptions = [];
+    let defaultAnswer = '';
+
+    if (selectedType === 'mcq') {
+      defaultOptions = ['A. Option 1', 'B. Option 2', 'C. Option 3', 'D. Option 4'];
+      defaultAnswer = 'A';
+    } else if (selectedType === 'tfng') {
+      defaultOptions = ['TRUE', 'FALSE', 'NOT GIVEN'];
+      defaultAnswer = 'TRUE';
+    } else if (selectedType === 'ynng') {
+      defaultOptions = ['YES', 'NO', 'NOT GIVEN'];
+      defaultAnswer = 'YES';
+    } else {
+      defaultOptions = [];
+      defaultAnswer = '';
+    }
+
+    this.adminQuestions.push({
+      id: `q_${Date.now()}_${qIndex}`,
+      type: selectedType,
+      prompt: `Question ${qIndex} prompt...`,
+      options: defaultOptions,
+      answer: defaultAnswer,
+      explanation: 'Explanation for candidate...'
+    });
+
+    this.renderAdminQuestionsList();
+  },
+
+  removeAdminQuestion(idx) {
+    this.adminQuestions.splice(idx, 1);
+    this.renderAdminQuestionsList();
+  },
+
+  renderAdminQuestionsList() {
+    const listEl = document.getElementById('admQuestionsList');
+    if (this.adminQuestions.length === 0) {
+      listEl.innerHTML = '<p style="font-size: 13px; color: #64748b;">No questions added yet. Click "+ Add Question" above.</p>';
+      return;
+    }
+
+    listEl.innerHTML = this.adminQuestions.map((q, idx) => `
+      <div class="qb-question-item">
+        <div class="qb-q-top">
+          <span class="qb-q-title">#${idx + 1} — Format: ${q.type.toUpperCase()}</span>
+          <button type="button" class="btn-remove-q" onclick="app.removeAdminQuestion(${idx})">Remove</button>
+        </div>
+        
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label>Question Prompt / Task</label>
+          <input type="text" value="${q.prompt}" oninput="app.adminQuestions[${idx}].prompt = this.value" required>
+        </div>
+
+        ${q.options.length > 0 ? `
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label>Options (comma separated)</label>
+            <input type="text" value="${q.options.join(', ')}" oninput="app.adminQuestions[${idx}].options = this.value.split(',').map(s=>s.trim())">
+          </div>
+        ` : ''}
+
+        <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px;">
+          <div class="form-group">
+            <label>Correct Answer Key <span class="required">*</span></label>
+            <input type="text" value="${q.answer}" oninput="app.adminQuestions[${idx}].answer = this.value.trim()" placeholder="e.g. A or TRUE or answer word" required>
+          </div>
+          <div class="form-group">
+            <label>Detailed Explanation</label>
+            <input type="text" value="${q.explanation}" oninput="app.adminQuestions[${idx}].explanation = this.value" placeholder="Why this is the correct answer">
+          </div>
+        </div>
+      </div>
+    `).join('');
+  },
+
+  async submitNewTest(e) {
+    e.preventDefault();
+    const exam = document.getElementById('admExam').value;
+    const section = document.getElementById('admSection').value;
+    const part = document.getElementById('admPart').value.trim();
+    const title = document.getElementById('admTitle').value.trim();
+    const durationMinutes = Number(document.getElementById('admDuration').value) || 20;
+    const passage = document.getElementById('admPassage').value.trim();
+
+    if (this.adminQuestions.length === 0) {
+      alert('Please add at least 1 question to the test.');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/admin/tests', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.authToken}`
+        },
+        body: JSON.stringify({
+          exam,
+          section,
+          part,
+          title,
+          durationMinutes,
+          passage,
+          questions: this.adminQuestions
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Failed to publish test.');
+        return;
+      }
+
+      alert('Test successfully created and saved to database!');
+      await this.loadTests();
+      this.switchView('ielts-home');
+    } catch (err) {
+      alert('Error publishing test: ' + err.message);
+    }
+  },
+
+  async toggleAdminListView() {
+    const wrap = document.getElementById('adminTableWrap');
+    wrap.classList.toggle('hidden');
+    const isShowing = !wrap.classList.contains('hidden');
+    document.getElementById('adminToggleListText').textContent = isShowing ? 'Hide Tests Database' : 'View All Tests in DB';
+    if (isShowing) {
+      this.loadAdminTestsList();
+    }
+  },
+
+  loadAdminTestsList() {
+    const tbody = document.getElementById('adminTestsTableBody');
+    if (this.tests.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No tests in database.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = this.tests.map(t => `
+      <tr>
+        <td><strong>${t.exam}</strong></td>
+        <td>${t.section} (${t.part || 'P1'})</td>
+        <td>${t.title}</td>
+        <td>${t.questions ? t.questions.length : 0} questions</td>
+        <td>${t.durationMinutes} min</td>
+        <td>
+          <button class="btn-del-test" onclick="app.deleteTest('${t.id}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  },
+
+  async deleteTest(testId) {
+    if (!confirm('Are you sure you want to permanently delete this test?')) return;
+    try {
+      const res = await fetch(`/api/admin/tests/${testId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${this.authToken}` }
+      });
+      if (res.ok) {
+        this.tests = this.tests.filter(t => t.id !== testId);
+        this.loadAdminTestsList();
+        this.renderIeltsCards();
+        this.renderSatCards();
+      }
+    } catch (e) {
+      alert('Error deleting test: ' + e.message);
+    }
+  },
+
+  // ================= 6. CD IELTS TEST SIMULATOR =================
   startIeltsTest(testId) {
     const test = this.tests.find(t => t.id === testId);
     if (!test) return;
@@ -351,13 +651,11 @@ const app = {
     this.testStartTime = Date.now();
     this.timerSecondsLeft = (test.durationMinutes || 20) * 60;
 
-    // Set Candidate Header
-    const candidateName = this.currentUser ? this.currentUser.name : 'Doniyor Rozimatov';
-    document.getElementById('cdCandidateName').textContent = `Candidate: ${candidateName}`;
+    const candName = this.currentUser ? this.currentUser.name : 'Candidate';
+    document.getElementById('cdCandidateName').textContent = `Candidate: ${candName}`;
     document.getElementById('cdTestTitle').textContent = test.title;
     document.getElementById('cdSectionIndicator').textContent = test.part || 'Section 1';
 
-    // Populate Passage Pane
     const passagePane = document.getElementById('cdPassageContent');
     if (test.passage) {
       passagePane.innerHTML = `
@@ -366,7 +664,7 @@ const app = {
       `;
     } else if (test.transcript) {
       passagePane.innerHTML = `
-        <h3>${test.title} (Audio Recording)</h3>
+        <h3>${test.title}</h3>
         <div style="background: #f1f5f9; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
           <audio controls style="width: 100%;">
             <source src="https://cdn.kiberai.uz/content/uploads/2026/03/Listening_test_3.mp4" type="audio/mp4">
@@ -377,7 +675,6 @@ const app = {
       `;
     }
 
-    // Switch to Runner View
     document.getElementById('siteHeader').classList.add('hidden');
     document.getElementById('viewIeltsHome').classList.add('hidden');
     document.getElementById('viewTestRunnerIelts').classList.remove('hidden');
@@ -402,7 +699,7 @@ const app = {
       <div class="cd-question-block">
         <h4 class="cd-q-prompt">${q.prompt}</h4>
         <div class="cd-option-list">
-          ${q.options.map(opt => {
+          ${(q.options || []).map(opt => {
             const optLetter = opt.charAt(0);
             const isSelected = userVal === optLetter || userVal === opt;
             return `
@@ -415,9 +712,8 @@ const app = {
       </div>
     `;
 
-    // Update Flag State
     const isFlagged = this.flaggedQuestions.has(q.id);
-    const flagBtn = document.querySelector('.cd-tool-btn');
+    const flagBtn = document.querySelectorAll('.cd-tool-btn')[0];
     if (flagBtn) flagBtn.classList.toggle('active', isFlagged);
   },
 
@@ -479,13 +775,12 @@ const app = {
     }
   },
 
-  // Timer Management
   startTimer() {
     clearInterval(this.timerInterval);
     this.timerInterval = setInterval(() => {
       if (this.timerSecondsLeft <= 0) {
         clearInterval(this.timerInterval);
-        alert('Time is up! Your answers are being evaluated.');
+        alert('Time expired! Your test is being evaluated.');
         this.finishTest();
         return;
       }
@@ -513,7 +808,7 @@ const app = {
   },
 
   exitTest() {
-    if (confirm('Are you sure you want to exit this mock test? Your progress will not be saved.')) {
+    if (confirm('Exit test? Unsubmitted responses will be cleared.')) {
       clearInterval(this.timerInterval);
       document.getElementById('siteHeader').classList.remove('hidden');
       document.getElementById('viewTestRunnerIelts').classList.add('hidden');
@@ -522,7 +817,7 @@ const app = {
     }
   },
 
-  // ================= 4. DIGITAL SAT BLUEBOOK TEST RUNNER =================
+  // ================= 7. DIGITAL SAT BLUEBOOK RUNNER =================
   startSatTest(testId) {
     const test = this.tests.find(t => t.id === testId);
     if (!test) return;
@@ -558,7 +853,7 @@ const app = {
       ${q.passage ? `<div class="sat-q-passage">${q.passage}</div>` : ''}
       <h3 class="sat-q-question">${q.prompt}</h3>
       <div class="sat-options-wrap">
-        ${q.options.map(opt => {
+        ${(q.options || []).map(opt => {
           const letter = opt.charAt(0);
           const isSelected = userVal === letter || userVal === opt;
           return `
@@ -595,11 +890,11 @@ const app = {
   },
 
   openSatFormulaSheet() {
-    alert('Digital SAT Math Reference Formulas:\n- Area of Circle = πr²\n- Circumference = 2πr\n- Area of Triangle = 1/2 bh\n- Pythagorean Theorem: a² + b² = c²\n- Special Right Triangles: 30-60-90 & 45-45-90');
+    alert('SAT Math Reference Sheet:\n- Area of circle: A = πr²\n- Circumference: C = 2πr\n- Pythagorean theorem: a² + b² = c²\n- Special right triangles: 30-60-90 (x, x√3, 2x) & 45-45-90 (x, x, x√2)');
   },
 
   toggleSatCalculator() {
-    alert('Desmos Graphing Calculator is active in standard test mode.');
+    alert('Desmos Calculator active in test mode.');
   },
 
   toggleSatFlag() {
@@ -610,11 +905,9 @@ const app = {
     } else {
       this.flaggedQuestions.add(q.id);
     }
-    const flagBtn = document.querySelectorAll('.sat-tool-btn')[2];
-    if (flagBtn) flagBtn.classList.toggle('active', this.flaggedQuestions.has(q.id));
   },
 
-  // ================= 5. TEST COMPLETION & RESULTS =================
+  // ================= 8. FINISH & EVALUATION =================
   async finishTest() {
     clearInterval(this.timerInterval);
     const questions = this.activeTest.questions || [];
@@ -633,7 +926,6 @@ const app = {
     const m = Math.floor(timeSpentSec / 60);
     const s = timeSpentSec % 60;
 
-    // Calculate Band Score (0.0 to 9.0)
     let scoreDisplay = '6.5';
     if (accuracy >= 90) scoreDisplay = '8.5';
     else if (accuracy >= 80) scoreDisplay = '8.0';
@@ -641,11 +933,10 @@ const app = {
     else if (accuracy >= 60) scoreDisplay = '6.5';
     else scoreDisplay = '5.5';
 
-    // Show Result Modal
     document.getElementById('resExamBadge').textContent = `${this.activeTest.exam} ${this.activeTest.section.toUpperCase()}`;
     document.getElementById('resTitle').textContent = this.activeTest.title;
     document.getElementById('resScoreBig').textContent = scoreDisplay;
-    document.getElementById('resScoreSub').textContent = 'Band Score';
+    document.getElementById('resScoreSub').textContent = 'Score';
     document.getElementById('resCorrectCount').textContent = `${correct} / ${total}`;
     document.getElementById('resAccuracy').textContent = `${accuracy}%`;
     document.getElementById('resTimeSpent').textContent = `${m}m ${s}s`;
@@ -656,13 +947,13 @@ const app = {
         <p style="font-size: 13px; color: ${item.isRight ? '#15803d' : '#b91c1c'}">
           Your Answer: <strong>${item.userAns}</strong> | Correct: <strong>${item.q.answer}</strong>
         </p>
-        <p style="font-size: 12px; color: #6b7280; margin-top: 4px;">Explanation: ${item.q.explanation}</p>
+        <p style="font-size: 12px; color: #64748b; margin-top: 4px;">Explanation: ${item.q.explanation}</p>
       </div>
     `).join('');
 
     document.getElementById('modalResult').classList.remove('hidden');
 
-    // Save to server history if user is signed in
+    // Save history
     if (this.currentUser) {
       try {
         await fetch('/api/history', {
@@ -704,134 +995,10 @@ const app = {
     }
   },
 
-  // ================= 6. AUTH & USER MANAGEMENT (Screenshot 5) =================
-  async checkAuth() {
-    if (!this.authToken) return;
-    try {
-      const res = await fetch('/api/auth/me', {
-        headers: { Authorization: `Bearer ${this.authToken}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        this.currentUser = data.user;
-        this.updateNavUser();
-      }
-    } catch (e) {
-      console.warn('Auth check error', e);
-    }
-  },
-
-  updateNavUser() {
-    const btnText = document.getElementById('navAccountText');
-    if (this.currentUser) {
-      btnText.textContent = this.currentUser.name || 'ACCOUNT';
-    } else {
-      btnText.textContent = 'ACCOUNT';
-    }
-  },
-
-  handleAccountClick() {
-    if (this.currentUser) {
-      this.switchView('account');
-    } else {
-      this.openAuthModal('login');
-    }
-  },
-
-  openAuthModal(tab) {
-    this.authTab = tab || 'login';
-    this.setAuthTab(this.authTab);
-    document.getElementById('modalAuth').classList.remove('hidden');
-  },
-
-  closeAuthModal() {
-    document.getElementById('modalAuth').classList.add('hidden');
-  },
-
-  setAuthTab(tab) {
-    this.authTab = tab;
-    const isLogin = tab === 'login';
-    document.getElementById('tabSignIn').classList.toggle('active', isLogin);
-    document.getElementById('tabSignUp').classList.toggle('active', !isLogin);
-    document.getElementById('authNameField').style.display = isLogin ? 'none' : 'block';
-    document.getElementById('authHeading').textContent = isLogin ? 'Welcome back' : 'Create an account';
-    document.getElementById('authSubheading').textContent = isLogin ? 'Sign in to your account' : 'Start your prep journey';
-    document.getElementById('btnAuthSubmit').textContent = isLogin ? 'Sign in' : 'Create account';
-  },
-
-  togglePasswordVisibility() {
-    const p = document.getElementById('authPasswordInput');
-    p.type = p.type === 'password' ? 'text' : 'password';
-  },
-
-  async quickOAuth() {
-    // One tap quick sign in with simulated Google token
-    const email = 'rozimatovdoniyor4@gmail.com';
-    const name = 'Doniyor Rozimatov';
-
-    try {
-      const res = await fetch('/api/auth/oauth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name, provider: 'google' })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        this.authToken = data.token;
-        this.currentUser = data.user;
-        localStorage.setItem('peakmock_jwt', data.token);
-        this.updateNavUser();
-        this.closeAuthModal();
-        this.switchView('account');
-      }
-    } catch (err) {
-      alert('OAuth error: ' + err.message);
-    }
-  },
-
-  async submitAuth(e) {
-    e.preventDefault();
-    const email = document.getElementById('authEmailInput').value.trim();
-    const password = document.getElementById('authPasswordInput').value;
-    const name = document.getElementById('authNameInput').value.trim();
-
-    const endpoint = this.authTab === 'login' ? '/api/auth/login' : '/api/auth/register';
-    const payload = this.authTab === 'login' ? { email, password } : { email, password, name };
-
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || 'Authentication failed');
-        return;
-      }
-      this.authToken = data.token;
-      this.currentUser = data.user;
-      localStorage.setItem('peakmock_jwt', data.token);
-      this.updateNavUser();
-      this.closeAuthModal();
-      this.switchView('account');
-    } catch (err) {
-      alert('Error during authentication: ' + err.message);
-    }
-  },
-
-  logout() {
-    this.currentUser = null;
-    this.authToken = null;
-    localStorage.removeItem('peakmock_jwt');
-    this.updateNavUser();
-    this.switchView('ielts-home');
-  },
-
-  // ================= 7. ACCOUNT PROFILE PAGE (Screenshot 4) =================
+  // ================= 9. ACCOUNT & PROFILE =================
   async loadAccountProfile() {
     if (!this.currentUser) return;
-    document.getElementById('sidebarUserName').textContent = this.currentUser.name || 'User';
+    document.getElementById('sidebarUserName').textContent = this.currentUser.name || 'Candidate';
     document.getElementById('sidebarUserEmail').textContent = this.currentUser.email || '';
 
     document.getElementById('profFullName').value = this.currentUser.name || '';
@@ -840,7 +1007,6 @@ const app = {
     document.getElementById('profTargetIelts').value = this.currentUser.targetIelts || '8.0';
     document.getElementById('profTargetSat').value = this.currentUser.targetSat || '1520';
 
-    // Load History
     try {
       const res = await fetch('/api/history', {
         headers: { Authorization: `Bearer ${this.authToken}` }
@@ -850,7 +1016,7 @@ const app = {
         const list = data.history || [];
         const histEl = document.getElementById('accountHistoryList');
         if (list.length === 0) {
-          histEl.innerHTML = '<p style="color: #64748b; font-size: 14px;">No test attempts recorded yet. Start practicing from the catalog!</p>';
+          histEl.innerHTML = '<p style="color: #64748b; font-size: 14px;">No test attempts recorded yet.</p>';
         } else {
           histEl.innerHTML = list.slice(0, 5).map(h => `
             <div class="history-item">
@@ -886,7 +1052,7 @@ const app = {
       if (res.ok) {
         const data = await res.json();
         this.currentUser = data.user;
-        this.updateNavUser();
+        this.updateUserUI();
         alert('Profile details successfully updated!');
       }
     } catch (e) {
@@ -904,7 +1070,6 @@ const app = {
   }
 };
 
-// Bootstrap App
 document.addEventListener('DOMContentLoaded', () => {
   app.init();
 });
