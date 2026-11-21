@@ -8,6 +8,16 @@
       "targetIelts": "8.0",
       "targetSat": "1520",
       "createdAt": "2026-11-21T18:35:50.099Z"
+    },
+    {
+      "id": "usr_1795290002362",
+      "name": "Student User",
+      "email": "student@example.com",
+      "picture": "",
+      "provider": "google",
+      "targetIelts": "8.0",
+      "targetSat": "1520",
+      "createdAt": "2026-11-21T19:40:02.362Z"
     }
   ],
   "tests": [

@@ -41,6 +41,7 @@ const app = {
   // ================= APP INITIALIZATION =================
   async init() {
     this.bindGlobalEvents();
+    this.initSplitPaneResizer();
     await this.fetchConfig();
     this.initGoogleIdentityServices();
     await this.checkAuthStatus();
@@ -101,6 +102,37 @@ const app = {
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown')) {
         document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('show'));
+      }
+    });
+  },
+
+  initSplitPaneResizer() {
+    const divider = document.getElementById('cdPaneDivider');
+    const passagePane = document.getElementById('cdPassagePane');
+    const workspace = document.querySelector('.cd-workspace');
+    if (!divider || !passagePane || !workspace) return;
+
+    let isDragging = false;
+    divider.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'col-resize';
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const rect = workspace.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const percent = Math.min(Math.max((x / rect.width) * 100, 25), 75);
+      passagePane.style.width = `${percent}%`;
+      passagePane.style.flex = 'none';
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (isDragging) {
+        isDragging = false;
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
       }
     });
   },
@@ -597,6 +629,131 @@ const app = {
   },
 
   // ================= 5. ADMIN PANEL & QUESTION BUILDER =================
+  switchAdminMode(mode) {
+    const tabAi = document.getElementById('tabAiMode');
+    const tabManual = document.getElementById('tabManualMode');
+    const formAi = document.getElementById('adminAiForm');
+    const formManual = document.getElementById('adminTestForm');
+
+    if (mode === 'ai') {
+      tabAi.style.background = 'var(--brand-teal)';
+      tabAi.style.color = '#fff';
+      tabManual.style.background = '#fff';
+      tabManual.style.color = 'var(--text-primary)';
+      formAi.classList.remove('hidden');
+      formManual.classList.add('hidden');
+    } else {
+      tabManual.style.background = 'var(--brand-teal)';
+      tabManual.style.color = '#fff';
+      tabAi.style.background = '#fff';
+      tabAi.style.color = 'var(--text-primary)';
+      formManual.classList.remove('hidden');
+      formAi.classList.add('hidden');
+    }
+  },
+
+  onAiExamChange() {
+    const exam = document.getElementById('aiExam').value;
+    const secSelect = document.getElementById('aiSection');
+    if (exam === 'SAT') {
+      secSelect.innerHTML = `
+        <option value="Reading & Writing">Reading & Writing</option>
+        <option value="Math">Math</option>
+      `;
+      document.getElementById('aiPart').value = 'Paper #5';
+      document.getElementById('aiDuration').value = 32;
+    } else {
+      secSelect.innerHTML = `
+        <option value="Reading">Reading</option>
+        <option value="Listening">Listening</option>
+        <option value="Writing">Writing</option>
+        <option value="Speaking">Speaking</option>
+      `;
+      document.getElementById('aiPart').value = 'Passage 1';
+      document.getElementById('aiDuration').value = 20;
+    }
+    this.onAiSectionChange();
+  },
+
+  onAiSectionChange() {
+    const sec = document.getElementById('aiSection').value;
+    const partInput = document.getElementById('aiPart');
+    const imgBox = document.getElementById('aiImageUploadBox');
+
+    if (sec === 'Writing') {
+      partInput.value = 'Task 1';
+      if (imgBox) {
+        imgBox.style.background = '#f0fdf4';
+        imgBox.style.borderColor = '#16a34a';
+      }
+    } else if (sec === 'Listening') {
+      partInput.value = 'Section 1';
+    } else if (sec === 'Reading') {
+      partInput.value = 'Passage 1';
+    }
+  },
+
+  async submitAiTestGeneration(e) {
+    e.preventDefault();
+    const submitBtn = document.getElementById('btnAiGenerateSubmit');
+    const origHtml = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 10 10"/></svg>
+      <span>AI Savollarni tuzmoqda, iltimos kuting...</span>
+    `;
+
+    try {
+      const formData = new FormData();
+      formData.append('exam', document.getElementById('aiExam').value);
+      formData.append('section', document.getElementById('aiSection').value);
+      formData.append('part', document.getElementById('aiPart').value);
+      formData.append('durationMinutes', document.getElementById('aiDuration').value);
+      formData.append('customTitle', document.getElementById('aiTitle').value);
+      formData.append('model', document.getElementById('aiModelSelect').value);
+      formData.append('apiKey', document.getElementById('aiApiKeyInput').value.trim());
+      formData.append('rawTextFallback', document.getElementById('aiRawText').value.trim());
+
+      const pdfInput = document.getElementById('aiPdfFile');
+      if (pdfInput && pdfInput.files[0]) formData.append('pdfFile', pdfInput.files[0]);
+
+      const htmlInput = document.getElementById('aiHtmlFile');
+      if (htmlInput && htmlInput.files[0]) formData.append('htmlFile', htmlInput.files[0]);
+
+      const imgInput = document.getElementById('aiImageFile');
+      if (imgInput && imgInput.files[0]) formData.append('imageFile', imgInput.files[0]);
+
+      const audioInput = document.getElementById('aiAudioFile');
+      if (audioInput && audioInput.files[0]) formData.append('audioFile', audioInput.files[0]);
+
+      const res = await fetch('/api/admin/import-test', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.authToken}`
+        },
+        body: formData
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'AI orqali test yaratishda xatolik yuz berdi.');
+        return;
+      }
+
+      alert(data.message || 'Test muvaffaqiyatli yaratildi va bazaga saqlandi!');
+      document.getElementById('adminAiForm').reset();
+      await this.loadTests();
+      this.loadAdminTestsList();
+      this.renderIeltsCards();
+      this.renderSatCards();
+    } catch (err) {
+      alert('Tarmoq xatosi: ' + err.message);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = origHtml;
+    }
+  },
+
   initAdminExamDefaults() {
     this.adminQuestions = [];
     this.addAdminQuestion(); // add 1 initial question
@@ -817,21 +974,45 @@ const app = {
     document.getElementById('cdSectionIndicator').textContent = test.part || 'Section 1';
 
     const passagePane = document.getElementById('cdPassageContent');
+    let mediaHtml = '';
+    if (test.imageUrl) {
+      mediaHtml += `
+        <div style="margin-bottom: 20px; text-align: center;">
+          <img src="${test.imageUrl}" alt="${test.title}" style="max-width: 100%; max-height: 420px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+        </div>
+      `;
+    }
+    if (test.audioUrl) {
+      mediaHtml += `
+        <div style="background: #f1f5f9; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
+          <audio controls autoplay style="width: 100%;">
+            <source src="${test.audioUrl}" type="audio/mp3">
+          </audio>
+        </div>
+      `;
+    }
+
     if (test.passage) {
       passagePane.innerHTML = `
         <h3>${test.title}</h3>
+        ${mediaHtml}
         ${test.passage.split('\n\n').map(p => `<p>${p}</p>`).join('')}
       `;
     } else if (test.transcript) {
       passagePane.innerHTML = `
         <h3>${test.title}</h3>
-        <div style="background: #f1f5f9; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
-          <audio controls style="width: 100%;">
-            <source src="https://cdn.kiberai.uz/content/uploads/2026/03/Listening_test_3.mp4" type="audio/mp4">
-          </audio>
-        </div>
+        ${mediaHtml}
         <p><strong>Official Audio Transcript:</strong></p>
         ${test.transcript.split('\n').map(l => `<p style="margin-bottom: 8px;">${l}</p>`).join('')}
+      `;
+    } else if (test.prompt) {
+      passagePane.innerHTML = `
+        <h3>${test.title}</h3>
+        ${mediaHtml}
+        <div style="background: #f8fafc; border-left: 4px solid var(--brand-teal); padding: 16px 20px; border-radius: 4px; margin-bottom: 20px;">
+          <p style="font-size: 15px; font-weight: 600; color: #1e293b; line-height: 1.6;">${test.prompt}</p>
+        </div>
+        <p style="color: #64748b; font-size: 13px;">Write at least ${test.minWords || 150} words.</p>
       `;
     }
 
@@ -848,6 +1029,25 @@ const app = {
     const container = document.getElementById('cdQuestionsInner');
     const questions = this.activeTest.questions || [];
     if (questions.length === 0) {
+      if (this.activeTest.section === 'Writing' || this.activeTest.prompt) {
+        const textVal = this.userAnswers['writing_essay'] || '';
+        const wordCount = textVal.trim() ? textVal.trim().split(/\s+/).length : 0;
+        container.innerHTML = `
+          <div class="cd-question-block" style="display:flex; flex-direction:column; gap:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h4 style="font-size:16px; font-weight:700;">Candidate Response Pane</h4>
+              <span id="liveWordCountBadge" style="font-size:13px; font-weight:700; background:#e0f2fe; color:#0369a1; padding:4px 10px; border-radius:12px;">Words: ${wordCount}</span>
+            </div>
+            <textarea id="cdWritingInput" rows="18" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:16px; font-size:15px; line-height:1.7; font-family:inherit;" placeholder="Type your official essay response here..." oninput="app.updateWritingWordCount(this.value)">${textVal}</textarea>
+            <div style="display:flex; justify-content:flex-end;">
+              <button type="button" class="btn-card-start" style="padding:10px 24px; font-size:14px;" onclick="app.submitWritingForAiEvaluation()">
+                Submit Essay for AI Evaluation
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
       container.innerHTML = '<p>No questions attached to this section.</p>';
       return;
     }
@@ -1141,6 +1341,91 @@ const app = {
 
   finishSatTest() {
     this.finishTest();
+  },
+
+  updateWritingWordCount(val) {
+    this.userAnswers['writing_essay'] = val;
+    const count = val.trim() ? val.trim().split(/\s+/).length : 0;
+    const badge = document.getElementById('liveWordCountBadge');
+    if (badge) badge.textContent = `Words: ${count}`;
+  },
+
+  async submitWritingForAiEvaluation() {
+    const essay = this.userAnswers['writing_essay'] || '';
+    if (essay.trim().split(/\s+/).length < 20) {
+      alert('Baholash uchun kamida 20 ta so‘z yozing.');
+      return;
+    }
+    const promptText = this.activeTest.prompt || this.activeTest.title;
+    const taskType = this.activeTest.part || 'Task 2';
+
+    alert('Insho Gemini AI orqali tekshirilmoqda. Iltimos, 5-10 soniya kuting...');
+    try {
+      const res = await fetch('/api/ai/evaluate-writing', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.authToken}`
+        },
+        body: JSON.stringify({
+          taskType,
+          prompt: promptText,
+          responseText: essay
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Baholashda xatolik yuz berdi');
+        return;
+      }
+      this.showWritingResultModal(data.evaluation);
+    } catch (err) {
+      alert('Tarmoq xatosi: ' + err.message);
+    }
+  },
+
+  showWritingResultModal(evalData) {
+    document.getElementById('resExamBadge').textContent = 'IELTS WRITING AI EVALUATION';
+    document.getElementById('resDateBadge').textContent = new Date().toLocaleDateString();
+    document.getElementById('resTitle').textContent = `Band Score: ${evalData.overallBand} / 9.0`;
+    document.getElementById('resCircleScore').textContent = `${evalData.overallBand}`;
+    document.getElementById('resCircleMax').textContent = `Band / 9.0`;
+    document.getElementById('resCorrectCount').textContent = `${evalData.overallBand}`;
+    document.getElementById('resTotalQuestions').textContent = `9.0`;
+    document.getElementById('resAccuracyPercent').textContent = `${evalData.wordCount || 0} words`;
+    document.getElementById('resTimeSpent').textContent = 'AI Evaluated';
+
+    const list = document.getElementById('resBreakdownList');
+    list.innerHTML = `
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 16px;">
+        <h4 style="font-size: 15px; font-weight: 700; color: #0f766e; margin-bottom: 8px;">Ekspert xulosasi:</h4>
+        <p style="font-size: 14px; line-height: 1.6; color: #334155;">${evalData.summaryUz || ''}</p>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px;">
+          <div style="background: #fff; padding: 12px; border-radius: 6px; border-left: 3px solid #10b981;">
+            <strong style="font-size: 13px; color: #065f46;">Kuchli tomonlar:</strong>
+            <ul style="font-size: 12px; margin-top: 6px; padding-left: 16px; color: #374151;">
+              ${(evalData.strengths || []).map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+          <div style="background: #fff; padding: 12px; border-radius: 6px; border-left: 3px solid #f59e0b;">
+            <strong style="font-size: 13px; color: #92400e;">Rivojlantirish kerak:</strong>
+            <ul style="font-size: 12px; margin-top: 6px; padding-left: 16px; color: #374151;">
+              ${(evalData.improvements || []).map(i => `<li>${i}</li>`).join('')}
+            </ul>
+          </div>
+        </div>
+
+        ${evalData.sampleUpgrade ? `
+          <div style="margin-top: 16px; background: #fff; padding: 12px; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <strong style="font-size: 13px; color: #0284c7;">Band 8.5 Namuna matn (Upgrade):</strong>
+            <p style="font-size: 13px; font-style: italic; margin-top: 6px; color: #475569; line-height: 1.6;">${evalData.sampleUpgrade}</p>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    document.getElementById('modalResult').classList.remove('hidden');
   },
 
   closeResultModal() {

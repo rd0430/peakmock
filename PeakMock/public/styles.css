@@ -1356,16 +1356,21 @@ body.mode-sat .account-btn {
 
 .cd-workspace {
   flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: row;
   overflow: hidden;
+  height: calc(100vh - 120px);
+  width: 100%;
 }
 
 .cd-passage-pane {
+  flex: 1;
+  width: 50%;
+  min-width: 0;
   background: #ffffff;
-  border-right: 2px solid var(--border-light);
   overflow-y: auto;
-  padding: 36px 40px;
+  padding: 32px 36px;
+  box-sizing: border-box;
 }
 
 .cd-passage-content h3 {
@@ -1378,14 +1383,37 @@ body.mode-sat .account-btn {
 .cd-passage-content p {
   font-size: 15px;
   line-height: 1.8;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   color: #1f2937;
 }
 
+.cd-passage-content img {
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  margin: 16px 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.cd-divider {
+  width: 6px;
+  background: #e2e8f0;
+  cursor: col-resize;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+}
+
+.cd-divider:hover {
+  background: var(--brand-teal);
+}
+
 .cd-questions-pane {
+  flex: 1;
+  width: 50%;
+  min-width: 0;
   background: #f8fafc;
   overflow-y: auto;
-  padding: 36px 40px;
+  padding: 32px 36px;
+  box-sizing: border-box;
 }
 
 .cd-question-block {

@@ -88,8 +88,8 @@ function saveDB(db) {
 
 loadDB();
 
-function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
+function getGeminiClient(customKey) {
+  const apiKey = customKey || process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   return new GoogleGenAI({ apiKey });
 }
@@ -572,32 +572,40 @@ app.post(
   requireAdmin,
   upload.fields([
     { name: 'pdfFile', maxCount: 1 },
+    { name: 'htmlFile', maxCount: 1 },
+    { name: 'imageFile', maxCount: 1 },
     { name: 'audioFile', maxCount: 1 }
   ]),
   async (req, res) => {
     try {
-      const { exam, section, part, customTitle, durationMinutes, rawTextFallback } = req.body;
-      if (!exam || !section || !part) {
-        return res.status(400).json({ error: 'Imtihon turi (IELTS/SAT), bo‘lim va qismni tanlang.' });
+      const { exam, section, part, customTitle, durationMinutes, rawTextFallback, model, apiKey } = req.body;
+      if (!exam || !section) {
+        return res.status(400).json({ error: 'Imtihon turi (IELTS/SAT) va bo‘limni tanlang.' });
       }
 
       const pdfFile = req.files && req.files.pdfFile ? req.files.pdfFile[0] : null;
+      const htmlFile = req.files && req.files.htmlFile ? req.files.htmlFile[0] : null;
+      const imageFile = req.files && req.files.imageFile ? req.files.imageFile[0] : null;
       const audioFile = req.files && req.files.audioFile ? req.files.audioFile[0] : null;
 
-      if (!pdfFile && !rawTextFallback) {
-        return res.status(400).json({ error: 'PDF savollar faylini yuklang (yoki matn kiriting).' });
+      if (!pdfFile && !htmlFile && !rawTextFallback && !imageFile) {
+        return res.status(400).json({ error: 'Iltimos, PDF, HTML, Rasm yuklang yoki matn/CSV kiriting.' });
       }
 
       const audioUrl = audioFile ? `/uploads/audio/${audioFile.filename}` : '';
-      const ai = getGeminiClient();
-
+      const imageUrl = imageFile ? `/uploads/docs/${imageFile.filename}` : '';
+      
+      const ai = getGeminiClient(apiKey);
       if (!ai) {
-        return res.status(500).json({
-          error: 'GEMINI_API_KEY sozlanmagan. PDF faylni AI orqali testga aylantirish uchun Railway Variables da GEMINI_API_KEY ni kiriting.'
+        return res.status(400).json({
+          error: 'GEMINI_API_KEY topilmadi. Admin paneldagi API Key maydoniga Gemini API kalitingizni kiriting yoki .env / Railway Variables ga GEMINI_API_KEY ni qo‘shing.'
         });
       }
 
+      const chosenModel = model || 'gemini-2.5-flash';
       const partsPayload = [];
+
+      // 1. PDF Handler
       if (pdfFile) {
         const pdfBytes = fs.readFileSync(pdfFile.path);
         partsPayload.push({
@@ -608,19 +616,56 @@ app.post(
         });
       }
 
-      const instructionPrompt = `You are an expert academic assessment digitizer for PeakMock.
-Convert the attached ${exam} ${section} (${part}) exam document into a clean, structured interactive test JSON object.
-Rules:
-1. Extract the full reading passage (if Reading or SAT R&W) or listening transcript/notes (if Listening) or task prompt (if Writing/Speaking).
-2. For Reading, Listening, and SAT sections, extract all multiple-choice or True/False/Not Given questions with exact options (prefixed with "A. ", "B. ", "C. ", "D. " for MCQ, or ["TRUE", "FALSE", "NOT GIVEN"] for TFNG), the single correct answer key (e.g., "A", "B", "C", "D", or "TRUE"), and a concise explanation.
-3. For Writing or Speaking sections, put the full essay/cue-card prompt in "prompt" and set "questions" to an empty array [].
-4. Title should be "${customTitle || `${exam} ${section} - ${part}`}".
-${rawTextFallback ? `\nAdditional source text provided by Admin:\n${rawTextFallback}` : ''}`;
+      // 2. HTML Handler
+      let parsedHtmlText = '';
+      if (htmlFile) {
+        const rawHtml = fs.readFileSync(htmlFile.path, 'utf8');
+        parsedHtmlText = rawHtml
+          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+          .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        partsPayload.push({ text: `Source Document Text (extracted from ${htmlFile.originalname}):\n${parsedHtmlText.slice(0, 45000)}` });
+      }
+
+      // 3. Image Handler (Task 1 chart/diagram/map)
+      if (imageFile) {
+        const imgBytes = fs.readFileSync(imageFile.path);
+        const mime = imageFile.mimetype || 'image/jpeg';
+        partsPayload.push({
+          inlineData: {
+            mimeType: mime,
+            data: imgBytes.toString('base64')
+          }
+        });
+      }
+
+      // 4. Raw Text or CSV Handler
+      if (rawTextFallback && rawTextFallback.trim()) {
+        partsPayload.push({ text: `Additional Source Text / CSV data:\n${rawTextFallback.trim()}` });
+      }
+
+      const instructionPrompt = `You are a world-class academic exam digitizer and creator for PEAKMOCK (IELTS & Digital SAT).
+Convert or generate an authentic, fully complete ${exam} ${section} (${part || 'Part 1'}) mock test JSON object based on the provided material.
+
+CRITICAL RULES:
+1. Title: Provide an academic title (e.g. "${customTitle || ''}") or determine the authentic passage title.
+2. Passage: Provide the full, cohesive reading passage or transcript. If the user only gave a topic or partial text, expand it into a high-quality academic passage (650-900 words for IELTS Reading; 350-500 words for SAT R&W).
+3. Questions:
+   - If questions already exist in the source material, extract ALL of them faithfully.
+   - If no questions are present (or only a passage is provided), generate 10 to 14 realistic, challenging IELTS/SAT questions based STRICTLY on the passage.
+   - Mix question types appropriately: Multiple Choice (A, B, C, D), True/False/Not Given (options: ["TRUE", "FALSE", "NOT GIVEN"]), or Gap Fill.
+   - Each question MUST have: id (e.g., "q1", "q2"), type ("MCQ", "TFNG", "GAP_FILL"), prompt (clear question text), options (array of strings, e.g. ["A. ...", "B. ...", "C. ...", "D. ..."] for MCQ, or ["TRUE", "FALSE", "NOT GIVEN"] for TFNG), answer (exact correct key like "A", "B", "TRUE", etc.), and explanation (explaining why based on the text).
+4. If this is IELTS Writing Task 1:
+   - Provide the task prompt (e.g., "The graph/chart below shows... Summarise the information by selecting and reporting the main features, and make comparisons where relevant. Write at least 150 words.")
+   - Set questions to [].
+5. Output ONLY valid JSON matching the exact schema.`;
 
       partsPayload.push({ text: instructionPrompt });
 
       const aiResponse = await ai.models.generateContent({
-        model: GEMINI_MODEL,
+        model: chosenModel,
         contents: partsPayload,
         config: {
           responseMimeType: 'application/json',
@@ -673,14 +718,15 @@ ${rawTextFallback ? `\nAdditional source text provided by Admin:\n${rawTextFallb
         id: `${exam.toLowerCase()}-${Date.now()}`,
         exam,
         section,
-        part,
-        title: customTitle || structured.title || `${exam} ${section} — ${part}`,
+        part: part || 'Section 1',
+        title: customTitle || structured.title || `${exam} ${section} — ${part || 'Section 1'}`,
         durationMinutes: defaultDur,
         passage: structured.passage || '',
         transcript: structured.transcript || '',
         prompt: structured.prompt || '',
         minWords: structured.minWords || (part === 'Task 1' ? 150 : 250),
         audioUrl,
+        imageUrl,
         questions: Array.isArray(structured.questions) ? structured.questions : [],
         createdBy: req.user.email,
         createdAt: new Date().toISOString()
@@ -691,12 +737,13 @@ ${rawTextFallback ? `\nAdditional source text provided by Admin:\n${rawTextFallb
       saveDB(db);
 
       res.json({
-        message: 'Fayl Gemini 3 Flash AI tomonidan muvaffaqiyatli test formatiga o‘tkazildi va bazaga saqlandi!',
+        success: true,
+        message: `${chosenModel.toUpperCase()} AI tomonidan test muvaffaqiyatli yaratildi va bazaga saqlandi!`,
         test: newTest
       });
     } catch (err) {
       console.error('Admin import error:', err);
-      res.status(500).json({ error: 'PDF ni testga o‘tkazishda xatolik: ' + err.message });
+      res.status(500).json({ error: 'AI orqali test yaratishda xatolik yuz berdi: ' + err.message });
     }
   }
 );
