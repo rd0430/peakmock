@@ -11,7 +11,9 @@ const { SEED_TESTS: LEGACY_SEED } = require('./data/seed');
 const OPEN_CONTENT = require('./data/open-content');
 const { checkAnswers, publicTest } = require('./scoring');
 const { GOOGLE_CLIENT_ID, verifyGoogleLogin } = require('./googleAuth');
-const SEED_TESTS = [...OPEN_CONTENT, ...LEGACY_SEED];
+const SEED_TESTS = OPEN_CONTENT;
+// The first short demo tests are no longer offered (see mergeSeedContent)
+const RETIRED_SEED_IDS = new Set(LEGACY_SEED.map((t) => t.id));
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -86,18 +88,40 @@ function loadDB() {
   }
 }
 
-// Adds built-in materials that are missing from the database (for example after
-// an update ships new content). Tests the admin deleted are not brought back,
-// and tests the admin edited are left as they are.
+// Brings the built-in materials in the database up to date: removes retired demo
+// tests, replaces copies older than the shipped contentVersion and adds missing
+// tests. Tests the admin deleted are not brought back, and tests the admin edited
+// (updatedAt) or imported/created (createdBy) are left as they are.
 function mergeSeedContent() {
   const db = loadDB();
-  const existing = new Set(db.tests.map((t) => t.id));
   const deleted = new Set(db.deletedSeedIds);
+
+  // Each id is retired once, so an admin can still import one of them again later.
+  // The removed copies are kept in db.retiredTests.
+  const retired = db.tests.filter((t) => RETIRED_SEED_IDS.has(t.id) && !deleted.has(t.id));
+  if (retired.length) {
+    db.tests = db.tests.filter((t) => !retired.includes(t));
+    db.retiredTests = [...(db.retiredTests || []), ...retired];
+    db.deletedSeedIds.push(...new Set(retired.map((t) => t.id)));
+  }
+
+  const seedById = new Map(SEED_TESTS.map((t) => [t.id, t]));
+  let updated = 0;
+  db.tests = db.tests.map((t) => {
+    const seed = seedById.get(t.id);
+    if (!seed || t.updatedAt || t.createdBy) return t;
+    if ((seed.contentVersion || 0) <= (t.contentVersion || 0)) return t;
+    updated += 1;
+    return { ...seed };
+  });
+
+  const existing = new Set(db.tests.map((t) => t.id));
   const missing = SEED_TESTS.filter((t) => !existing.has(t.id) && !deleted.has(t.id));
-  if (missing.length) {
-    db.tests.push(...missing.map((t) => ({ ...t })));
+  db.tests.push(...missing.map((t) => ({ ...t })));
+
+  if (retired.length || updated || missing.length) {
     saveDB(db);
-    console.log(`Seed content: added ${missing.length} built-in tests.`);
+    console.log(`Seed content: added ${missing.length}, updated ${updated}, retired ${retired.length} built-in tests.`);
   }
 }
 

@@ -43,7 +43,10 @@ This dependence has made recent losses a matter of serious concern. In the early
       { id: 'q7', type: 'mcq', prompt: '7. Why are honey bees taken to California each year?', options: ['A. To escape the Varroa mite', 'B. To pollinate almond orchards', 'C. To produce almond-flavoured honey', 'D. To be studied by Cornell researchers'], answer: 'B', explanation: 'The almond bloom is the largest managed pollination event in the world.' },
       { id: 'q8', type: 'gap', prompt: '8. Karl von Frisch received a Nobel Prize in the year ______. (NUMBER)', options: [], answer: '1973', explanation: 'He was awarded the prize in 1973.' },
       { id: 'q9', type: 'gap', prompt: '9. Almond growers usually need ______ hives for every acre. (ONE WORD OR A NUMBER)', options: [], answer: 'two|2', explanation: '"Growers typically need two hives per acre."' },
-      { id: 'q10', type: 'gap', prompt: '10. In the early 1990s, bee numbers fell because of a parasite called the ______ mite. (ONE WORD)', options: [], answer: 'Varroa', explanation: 'Infestations of the parasitic Varroa mite reduced populations.' }
+      { id: 'q10', type: 'gap', prompt: '10. In the early 1990s, bee numbers fell because of a parasite called the ______ mite. (ONE WORD)', options: [], answer: 'Varroa', explanation: 'Infestations of the parasitic Varroa mite reduced populations.' },
+      { id: 'q11', type: 'gap', prompt: '11. A healthy midsummer colony may contain up to ______ bees. (NUMBER)', options: [], answer: '80000|80,000', explanation: 'Paragraph 1: between 40,000 and 80,000.' },
+      { id: 'q12', type: 'tfng', prompt: '12. Researchers have identified a single main cause of colony collapse disorder.', options: TFNG, answer: 'FALSE', explanation: '"No single cause has been agreed upon".' },
+      { id: 'q13', type: 'mcq', prompt: '13. What was unusual about the behaviour seen in colony collapse disorder?', options: ['A. Queens left the hive with most workers', 'B. Workers left the hive, leaving the queen and food behind', 'C. Bees stopped performing the waggle dance', 'D. Drones attacked the workers'], answer: 'B', explanation: 'Final paragraph.' }
     ]
   },
 
@@ -79,7 +82,10 @@ F. The technology soon travelled beyond Europe. The first press in the Americas 
       { id: 'q7', type: 'tfng', prompt: '7. Printing in the Americas started in the sixteenth century.', options: TFNG, answer: 'TRUE', explanation: 'Juan Pablos set up a press in Mexico City in 1539.' },
       { id: 'q8', type: 'gap', prompt: '8. By 1500, Italy had print shops in ______ cities and towns. (NUMBER)', options: [], answer: '77', explanation: 'Paragraph C: "77 of its cities and towns".' },
       { id: 'q9', type: 'gap', prompt: '9. Bi Sheng made his characters from baked ______. (ONE WORD)', options: [], answer: 'clay', explanation: 'Paragraph B: "movable characters made of baked clay".' },
-      { id: 'q10', type: 'gap', prompt: '10. Aldus Manutius was based in the city of ______. (ONE WORD)', options: [], answer: 'Venice', explanation: 'Paragraph E: "Aldus Manutius in Venice".' }
+      { id: 'q10', type: 'gap', prompt: '10. Aldus Manutius was based in the city of ______. (ONE WORD)', options: [], answer: 'Venice', explanation: 'Paragraph E: "Aldus Manutius in Venice".' },
+      { id: 'q11', type: 'tfng', prompt: '11. Gutenberg\'s press combined technologies that already existed.', options: TFNG, answer: 'TRUE', explanation: 'Paragraph A lists the screw press, oil-based inks and metal casting.' },
+      { id: 'q12', type: 'mcq', prompt: '12. Which paragraph describes how printing helped writers become famous?', options: ['A. Paragraph C', 'B. Paragraph D', 'C. Paragraph E', 'D. Paragraph F'], answer: 'C', explanation: 'Paragraph E: Erasmus and Luther.' },
+      { id: 'q13', type: 'gap', prompt: '13. Jesuit missionaries set up a press in Goa in ______. (NUMBER)', options: [], answer: '1556', explanation: 'Paragraph F.' }
     ]
   },
 
@@ -113,7 +119,11 @@ The observatory's scientific life was short. In 1449 Ulugh Beg was murdered in a
       { id: 'q7', type: 'gap', prompt: '7. The first director of the observatory was Jamshid ______. (ONE WORD)', options: [], answer: 'al-Kashi|al kashi|kashi', explanation: 'Paragraph 2.' },
       { id: 'q8', type: 'gap', prompt: '8. The Zij-i Sultani was completed in ______. (NUMBER)', options: [], answer: '1437', explanation: 'Paragraph 4.' },
       { id: 'q9', type: 'gap', prompt: '9. After the observatory\'s decline, Ali Qushji moved to ______. (ONE WORD)', options: [], answer: 'Istanbul', explanation: 'Paragraph 5.' },
-      { id: 'q10', type: 'gap', prompt: '10. The remains of the sextant were found in 1908 by Vassily ______. (ONE WORD)', options: [], answer: 'Vyatkin', explanation: 'Paragraph 5.' }
+      { id: 'q10', type: 'gap', prompt: '10. The remains of the sextant were found in 1908 by Vassily ______. (ONE WORD)', options: [], answer: 'Vyatkin', explanation: 'Paragraph 5.' },
+      { id: 'q11', type: 'ynng', prompt: '11. The writer believes the size of the sextant was mainly for show.', options: ['YES', 'NO', 'NOT GIVEN'], answer: 'NO', explanation: '"The scale was not mere display".' },
+      { id: 'q12', type: 'mcq', prompt: '12. How accurate was the team\'s measurement of the year?', options: ['A. Within about 25 seconds of the modern value', 'B. Within about 25 minutes', 'C. Exactly the same as the modern value', 'D. About one day too long'], answer: 'A', explanation: 'Paragraph 4.' },
+      { id: 'q13', type: 'gap', prompt: '13. The observatory building had a diameter of about ______ metres. (NUMBER)', options: [], answer: '46', explanation: 'Paragraph 3.' },
+      { id: 'q14', type: 'gap', prompt: '14. Today the observatory site is used as a ______. (ONE WORD)', options: [], answer: 'museum', explanation: 'Final paragraph.' }
     ]
   },
 
@@ -147,7 +157,10 @@ Fortunately, the problem can be reduced. Trees provide shade and release water v
       { id: 'q7', type: 'mcq', prompt: '7. What is the writer\'s conclusion?', options: ['A. Cool roofs alone will solve the problem', 'B. Several methods must be used together', 'C. Cities should stop using concrete', 'D. Tree planting is ineffective'], answer: 'B', explanation: '"A combination of strategies will be needed".' },
       { id: 'q8', type: 'gap', prompt: '8. Reflection of sunlight between tall buildings is called the urban ______ effect. (ONE WORD)', options: [], answer: 'canyon', explanation: 'Paragraph 3.' },
       { id: 'q9', type: 'gap', prompt: '9. Concrete can store about ______ times more heat than the same volume of air. (NUMBER)', options: [], answer: '2000|2,000', explanation: 'Paragraph 3.' },
-      { id: 'q10', type: 'gap', prompt: '10. A cool roof reflects at least ______ per cent of sunlight. (NUMBER)', options: [], answer: '75', explanation: 'Paragraph 5.' }
+      { id: 'q10', type: 'gap', prompt: '10. A cool roof reflects at least ______ per cent of sunlight. (NUMBER)', options: [], answer: '75', explanation: 'Paragraph 5.' },
+      { id: 'q11', type: 'gap', prompt: '11. Cities cover about ______ per cent of the Earth\'s land surface. (NUMBER)', options: [], answer: '0.5|half|half of one|one half', explanation: 'Paragraph 1: about half of one per cent.' },
+      { id: 'q12', type: 'gap', prompt: '12. Luke Howard is better known for naming the main types of ______. (ONE WORD)', options: [], answer: 'cloud|clouds', explanation: 'Paragraph 2.' },
+      { id: 'q13', type: 'tfng', prompt: '13. American cities lose about 36 million trees every year.', options: TFNG, answer: 'TRUE', explanation: 'Final paragraph: the 2018 US Forest Service estimate.' }
     ]
   },
 
@@ -181,7 +194,10 @@ Efforts to save part of the sea have produced mixed results. In 2005 Kazakhstan,
       { id: 'q7', type: 'tfng', prompt: '7. The World Bank helped to fund the Kok-Aral Dam.', options: TFNG, answer: 'TRUE', explanation: '"With support from the World Bank".' },
       { id: 'q8', type: 'gap', prompt: '8. At its peak, the fishing industry employed about ______ people. (NUMBER)', options: [], answer: '40000|40,000', explanation: 'Paragraph 4.' },
       { id: 'q9', type: 'gap', prompt: '9. The dried eastern basin is now called the ______ Desert. (ONE WORD)', options: [], answer: 'Aralkum', explanation: 'Paragraph 5.' },
-      { id: 'q10', type: 'gap', prompt: '10. Kazakhstan plans to plant ______ shrubs on the exposed seabed. (ONE WORD)', options: [], answer: 'saxaul', explanation: 'Paragraph 5.' }
+      { id: 'q10', type: 'gap', prompt: '10. Kazakhstan plans to plant ______ shrubs on the exposed seabed. (ONE WORD)', options: [], answer: 'saxaul', explanation: 'Paragraph 5.' },
+      { id: 'q11', type: 'gap', prompt: '11. By 1988, Uzbekistan was the world\'s largest exporter of ______. (ONE WORD)', options: [], answer: 'cotton', explanation: 'Paragraph 2.' },
+      { id: 'q12', type: 'tfng', prompt: '12. Winds from the dry seabed carry dust containing agricultural chemicals.', options: TFNG, answer: 'TRUE', explanation: 'Paragraph 4.' },
+      { id: 'q13', type: 'tfng', prompt: '13. The South Aral Sea is expected to refill within twenty years.', options: TFNG, answer: 'NOT GIVEN', explanation: 'No prediction about refilling is made.' }
     ]
   },
 
@@ -217,7 +233,10 @@ In 1945 Fleming, Florey and Chain shared the Nobel Prize in Physiology or Medici
       { id: 'q7', type: 'mcq', prompt: '7. What did Fleming warn about in his Nobel lecture?', options: ['A. The high cost of penicillin', 'B. The danger of bacteria becoming resistant', 'C. Side effects of the drug', 'D. Competition from other countries'], answer: 'B', explanation: 'Final paragraph.' },
       { id: 'q8', type: 'gap', prompt: '8. The Medical Research Council first gave the Oxford team £______. (NUMBER)', options: [], answer: '250', explanation: 'Paragraph 2.' },
       { id: 'q9', type: 'gap', prompt: '9. A productive strain of mould was discovered on a ______. (ONE WORD)', options: [], answer: 'cantaloupe|melon', explanation: 'Paragraph 5.' },
-      { id: 'q10', type: 'gap', prompt: '10. The Oxford team published their mouse results in the journal The ______. (ONE WORD)', options: [], answer: 'Lancet', explanation: 'Paragraph 3.' }
+      { id: 'q10', type: 'gap', prompt: '10. The Oxford team published their mouse results in the journal The ______. (ONE WORD)', options: [], answer: 'Lancet', explanation: 'Paragraph 3.' },
+      { id: 'q11', type: 'gap', prompt: '11. The Rockefeller Foundation agreed to give US$______ a year. (NUMBER)', options: [], answer: '5000|5,000', explanation: 'Paragraph 2.' },
+      { id: 'q12', type: 'tfng', prompt: '12. Albert Alexander was a doctor at the Oxford hospital.', options: TFNG, answer: 'FALSE', explanation: 'He was a police officer.' },
+      { id: 'q13', type: 'gap', prompt: '13. The government laboratory that found a better strain was in Peoria, ______. (ONE WORD)', options: [], answer: 'Illinois', explanation: 'Paragraph 5.' }
     ]
   },
 
@@ -251,7 +270,11 @@ The loss would be costly in human terms as well. Reefs protect coastlines from s
       { id: 'q7', type: 'tfng', prompt: '7. Coral reefs in the Atlantic are recovering faster than those in the Pacific.', options: TFNG, answer: 'NOT GIVEN', explanation: 'No regional comparison of recovery is made.' },
       { id: 'q8', type: 'gap', prompt: '8. The algae living inside corals are called ______. (ONE WORD)', options: [], answer: 'zooxanthellae', explanation: 'Paragraph 2.' },
       { id: 'q9', type: 'gap', prompt: '9. Corals receive up to ______ per cent of their nutrients from algae. (NUMBER)', options: [], answer: '90', explanation: 'Paragraph 2.' },
-      { id: 'q10', type: 'gap', prompt: '10. Global reef cover fell by ______ per cent between 2009 and 2018. (NUMBER)', options: [], answer: '14', explanation: 'Paragraph 4.' }
+      { id: 'q10', type: 'gap', prompt: '10. Global reef cover fell by ______ per cent between 2009 and 2018. (NUMBER)', options: [], answer: '14', explanation: 'Paragraph 4.' },
+      { id: 'q11', type: 'gap', prompt: '11. Coral skeletons are made of calcium ______. (ONE WORD)', options: [], answer: 'carbonate', explanation: 'Paragraph 2.' },
+      { id: 'q12', type: 'mcq', prompt: '12. What does the writer say about the interval between severe warming events?', options: ['A. It has become longer', 'B. It has become shorter', 'C. It has stayed at about ten years', 'D. It is impossible to measure'], answer: 'B', explanation: 'From around a decade to five or six years.' },
+      { id: 'q13', type: 'gap', prompt: '13. Darwin proposed his theory of atolls during the voyage of HMS ______. (ONE WORD)', options: [], answer: 'Beagle', explanation: 'Paragraph 3.' },
+      { id: 'q14', type: 'tfng', prompt: '14. Estimates of the economic value of reefs are all very similar.', options: TFNG, answer: 'FALSE', explanation: '"Estimates ... vary widely".' }
     ]
   }
 ];

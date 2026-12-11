@@ -19,15 +19,15 @@ PeakMock is a full-stack exam preparation platform featuring strict-timed Mock e
 - The **Admin Studio** tab appears exclusively for `rozimatovdoniyor4@gmail.com`, while preserving full student test-taking access.
 
 ## Materiallar (ochiq manbalar)
-`data/open-content/` papkasida tayyor materiallar bor. Server ishga tushganda bazada yo‘q bo‘lganlari avtomatik qo‘shiladi (admin o‘chirgan yoki tahrirlaganlari qayta tiklanmaydi).
+`data/open-content/` papkasida tayyor materiallar bor. Server ishga tushganda bazada yo‘q bo‘lganlari avtomatik qo‘shiladi (admin o‘chirgan yoki tahrirlaganlari qayta tiklanmaydi). Materiallarni o‘zgartirsangiz, `data/open-content/index.js` ichidagi `CONTENT_VERSION` raqamini oshiring — shunda bazadagi eski nusxalar yangilanadi (admin tahrirlaganlaridan tashqari). Eski 18 ta qisqa demo test (`data/seed.js`) saytdan olib tashlangan; nusxalari bazada `retiredTests` ichida saqlanadi.
 
 | Bo‘lim | Soni | Manba |
 |---|---|---|
-| IELTS Reading | 7 passage, 70 savol | Wikipedia maqolalari asosida yozilgan (CC BY-SA 4.0), har testda manba havolasi |
-| IELTS Listening | 4 section, 36 savol | PeakMock original skriptlar; audio brauzer ovozida o‘qiladi, xohlasangiz MP3 yuklaysiz |
+| IELTS Reading | 7 passage, 93 savol (Passage 1–2: 13 tadan, Passage 3: 14 tadan) | Wikipedia maqolalari asosida yozilgan (CC BY-SA 4.0), har testda manba havolasi |
+| IELTS Listening | 4 section, 40 savol | PeakMock original skriptlar; audio brauzer ovozida o‘qiladi, xohlasangiz MP3 yuklaysiz |
 | IELTS Writing | 3 ta Task 1 (grafik), 8 ta Task 2 | UN DESA, Wikipedia ma’lumotlari + original topshiriqlar |
 | IELTS Speaking | 4 ta to‘liq Part 1–3 to‘plam | Original |
-| Digital SAT | 2 R&W + 2 Math modul, 60 savol | Public domain matnlar (Project Gutenberg) + original savollar |
+| Digital SAT | 2 R&W (27 tadan) + 2 Math modul (22 tadan), 98 savol | Public domain matnlar (Project Gutenberg) + original savollar |
 
 ## Admin panel — material qo‘shish
 - **Qo‘lda (Manual Studio)**: bo‘limni tanlang — kerakli maydonlar o‘zi chiqadi (Reading: matn, Listening: audio/skript, Writing: topshiriq + rasm).

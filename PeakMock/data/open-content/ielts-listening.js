@@ -90,7 +90,9 @@ GUIDE: Finally, training. Everyone must complete a short first-aid course in the
       { id: 'q5', type: 'mcq', prompt: '5. How often must volunteers work at least one shift?', options: ['A. Every week', 'B. Every two weeks', 'C. Every month', 'D. Every weekend'], answer: 'B', explanation: '"At least one shift every fortnight."' },
       { id: 'q6', type: 'mcq', prompt: '6. Why should volunteers avoid bringing large bags?', options: ['A. Bags are searched at the entrance', 'B. The lockers are small', 'C. Bags are not allowed in galleries', 'D. There is no cloakroom'], answer: 'B', explanation: '"Staff lockers are quite small."' },
       { id: 'q7', type: 'mcq', prompt: '7. What discount do volunteers get in the café?', options: ['A. 10%', 'B. 20%', 'C. 30%', 'D. 50%'], answer: 'C', explanation: '"A thirty per cent discount in the café."' },
-      { id: 'q8', type: 'mcq', prompt: '8. What must all volunteers do in their first month?', options: ['A. Lead a children\'s session', 'B. Attend a first-aid course', 'C. Pay a training fee', 'D. Work on Saturdays'], answer: 'B', explanation: '"Everyone must complete a short first-aid course in their first month."' }
+      { id: 'q8', type: 'mcq', prompt: '8. What must all volunteers do in their first month?', options: ['A. Lead a children\'s session', 'B. Attend a first-aid course', 'C. Pay a training fee', 'D. Work on Saturdays'], answer: 'B', explanation: '"Everyone must complete a short first-aid course in their first month."' },
+      { id: 'q9', type: 'mcq', prompt: '9. Who pays for the first-aid course?', options: ['A. The volunteers', 'B. The museum', 'C. A local charity', 'D. The city council'], answer: 'B', explanation: '"The museum pays for it."' },
+      { id: 'q10', type: 'mcq', prompt: '10. When is the optional course for leading children\'s sessions held?', options: ['A. Weekday evenings', 'B. Sunday afternoons', 'C. Saturday mornings', 'D. During the first month only'], answer: 'C', explanation: '"There\'s an optional course on Saturday mornings."' }
     ]
   },
 
@@ -132,7 +134,9 @@ TUTOR: The presentations will be in the last week of term. Ten minutes each, plu
       { id: 'q5', type: 'mcq', prompt: '5. Why should one observation day be in the exam period?', options: ['A. The library is busiest then', 'B. Student behaviour is different then', 'C. More staff are available', 'D. It is required by the university'], answer: 'B', explanation: '"Behaviour changes a lot then."' },
       { id: 'q6', type: 'mcq', prompt: '6. What is the maximum number of questions the tutor suggests?', options: ['A. Five', 'B. Ten', 'C. Fifteen', 'D. Forty'], answer: 'B', explanation: '"Ten questions at most".' },
       { id: 'q7', type: 'mcq', prompt: '7. What should the students say about the American articles?', options: ['A. They should not be used', 'B. They should be translated', 'C. Their dominance is a limitation', 'D. They are more reliable than European ones'], answer: 'C', explanation: '"Mention it as a limitation in your report."' },
-      { id: 'q8', type: 'gap', prompt: '8. The final report is due on the ______ of May.', options: [], answer: '20th|twentieth|20', explanation: '"The final report is due on the twentieth of May."' }
+      { id: 'q8', type: 'gap', prompt: '8. The final report is due on the ______ of May.', options: [], answer: '20th|twentieth|20', explanation: '"The final report is due on the twentieth of May."' },
+      { id: 'q9', type: 'mcq', prompt: '9. What is the tutor\'s suggested prize for the questionnaire?', options: ['A. A book token', 'B. A café voucher', 'C. Cinema tickets', 'D. Extra course credit'], answer: 'B', explanation: '"Perhaps a voucher for the campus café."' },
+      { id: 'q10', type: 'gap', prompt: '10. Each presentation will last ______ minutes, plus five minutes for questions.', options: [], answer: '10|ten', explanation: '"Ten minutes each, plus five minutes for questions."' }
     ]
   },
 
