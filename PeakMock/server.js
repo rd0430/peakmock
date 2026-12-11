@@ -10,11 +10,13 @@ const { GoogleGenAI, Type } = require('@google/genai');
 const { SEED_TESTS: LEGACY_SEED } = require('./data/seed');
 const OPEN_CONTENT = require('./data/open-content');
 const { checkAnswers, publicTest } = require('./scoring');
+const { GOOGLE_CLIENT_ID, verifyGoogleLogin } = require('./googleAuth');
 const SEED_TESTS = [...OPEN_CONTENT, ...LEGACY_SEED];
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const JWT_SECRET = process.env.JWT_SECRET || 'peakmock_enterprise_secret_2026';
+// Without JWT_SECRET a random one is used, so sessions end when the server restarts
+const JWT_SECRET = process.env.JWT_SECRET || require('crypto').randomBytes(32).toString('hex');
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'rozimatovdoniyor4@gmail.com').toLowerCase().trim();
 const GEMINI_MODEL = 'gemini-3-flash-preview';
 
@@ -136,8 +138,9 @@ function isAdminEmail(email) {
   return typeof email === 'string' && email.toLowerCase().trim() === ADMIN_EMAIL;
 }
 
-// Sanitize user object so passwordHash is NEVER exposed
-function sanitizeUser(user) {
+// Sanitize user object so passwordHash is NEVER exposed.
+// googleVerified: this session was confirmed by Google. Only such sessions can be admin.
+function sanitizeUser(user, googleVerified = false) {
   return {
     id: user.id,
     name: user.name,
@@ -145,19 +148,19 @@ function sanitizeUser(user) {
     provider: user.provider || 'local',
     targetIelts: user.targetIelts || '8.0',
     targetSat: user.targetSat || '1520',
-    isAdmin: isAdminEmail(user.email),
+    isAdmin: googleVerified && isAdminEmail(user.email),
     createdAt: user.createdAt
   };
 }
 
-function signToken(user) {
+function signToken(user, googleVerified = false) {
   return jwt.sign(
     {
       id: user.id,
       email: user.email,
       name: user.name,
       provider: user.provider || 'local',
-      isAdmin: isAdminEmail(user.email)
+      googleVerified
     },
     JWT_SECRET,
     { expiresIn: '14d' }
@@ -170,7 +173,9 @@ function authenticate(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Avtorizatsiya talab qilinadi.' });
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    decoded.isAdmin = isAdminEmail(decoded.email);
+    // Tokens issued before Google logins were verified carry no googleVerified field
+    if (typeof decoded.googleVerified !== 'boolean') throw new Error('Outdated session');
+    decoded.isAdmin = decoded.googleVerified && isAdminEmail(decoded.email);
     req.user = decoded;
     next();
   } catch (e) {
@@ -179,7 +184,7 @@ function authenticate(req, res, next) {
 }
 
 function requireAdmin(req, res, next) {
-  if (!req.user || !isAdminEmail(req.user.email)) {
+  if (!req.user || !req.user.isAdmin) {
     return res.status(403).json({ error: 'Ruxsat etilmagan: faqat bosh administrator uchun.' });
   }
   next();
@@ -198,8 +203,7 @@ app.get('/api/health', (req, res) => {
 
 app.get('/api/config', (req, res) => {
   res.json({
-    googleClientId: process.env.GOOGLE_CLIENT_ID || '122617857973-nab161i8ad6vl76fdr77kpee9cp0pal1.apps.googleusercontent.com',
-    adminEmail: ADMIN_EMAIL
+    googleClientId: GOOGLE_CLIENT_ID
   });
 });
 
@@ -269,33 +273,20 @@ app.post('/api/auth/login', rateLimit(60 * 1000, 20), async (req, res) => {
   }
 });
 
-app.post('/api/auth/oauth', rateLimit(60 * 1000, 30), (req, res) => {
+app.post('/api/auth/oauth', rateLimit(60 * 1000, 30), async (req, res) => {
+  let profile;
   try {
-    const { provider, email, name, picture, credential } = req.body;
-    let userEmail = email;
-    let userName = name;
-    let userPicture = picture;
+    const { credential, accessToken } = req.body || {};
+    profile = await verifyGoogleLogin({ credential, accessToken });
+  } catch (err) {
+    console.warn('Google login rejected:', err.message);
+    return res.status(401).json({ error: 'Google hisobingizni tasdiqlab bo‘lmadi. Google tugmasi orqali qayta kiring.' });
+  }
 
-    // Decode Google JWT ID token if provided by Google Identity Services
-    if (credential) {
-      try {
-        const decoded = jwt.decode(credential);
-        if (decoded && decoded.email) {
-          userEmail = decoded.email;
-          userName = decoded.name || decoded.email.split('@')[0];
-          userPicture = decoded.picture || '';
-        }
-      } catch (decErr) {
-        console.warn('Google credential decoding warning:', decErr);
-      }
-    }
-
-    if (!userEmail) {
-      return res.status(400).json({ error: 'OAuth ma’lumotlari to‘liq emas: email topilmadi.' });
-    }
-
-    const normalizedEmail = userEmail.toLowerCase().trim();
-    const cleanName = (userName && userName.trim()) || normalizedEmail.split('@')[0];
+  try {
+    const normalizedEmail = profile.email;
+    const userPicture = profile.picture;
+    const cleanName = profile.name || normalizedEmail.split('@')[0];
     const db = loadDB();
     let user = db.users.find((u) => u.email === normalizedEmail);
     if (!user) {
@@ -304,7 +295,7 @@ app.post('/api/auth/oauth', rateLimit(60 * 1000, 30), (req, res) => {
         name: cleanName,
         email: normalizedEmail,
         picture: userPicture || '',
-        provider: provider === 'apple' ? 'apple' : 'google',
+        provider: 'google',
         targetIelts: '8.0',
         targetSat: '1520',
         createdAt: new Date().toISOString()
@@ -318,8 +309,8 @@ app.post('/api/auth/oauth', rateLimit(60 * 1000, 30), (req, res) => {
     }
     saveDB(db);
 
-    const token = signToken(user);
-    res.json({ token, user: sanitizeUser(user) });
+    const token = signToken(user, true);
+    res.json({ token, user: sanitizeUser(user, true) });
   } catch (err) {
     console.error('OAuth error:', err);
     res.status(500).json({ error: 'OAuth avtorizatsiyada xatolik.' });
@@ -330,9 +321,9 @@ app.get('/api/auth/me', authenticate, (req, res) => {
   const db = loadDB();
   const user = db.users.find((u) => u.id === req.user.id);
   if (!user) {
-    return res.json({ user: sanitizeUser(req.user) });
+    return res.json({ user: sanitizeUser(req.user, req.user.googleVerified) });
   }
-  res.json({ user: sanitizeUser(user) });
+  res.json({ user: sanitizeUser(user, req.user.googleVerified) });
 });
 
 app.patch('/api/auth/profile', authenticate, (req, res) => {
@@ -344,7 +335,7 @@ app.patch('/api/auth/profile', authenticate, (req, res) => {
   if (targetIelts) user.targetIelts = String(targetIelts);
   if (targetSat) user.targetSat = String(targetSat);
   saveDB(db);
-  res.json({ user: sanitizeUser(user) });
+  res.json({ user: sanitizeUser(user, req.user.googleVerified) });
 });
 
 // ================= TESTS ROUTES =================

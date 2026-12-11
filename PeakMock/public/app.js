@@ -167,14 +167,16 @@ const app = {
 
   async handleGoogleCredentialResponse(response) {
     if (!response || !response.credential) return;
+    await this.loginWithGoogleToken({ credential: response.credential });
+  },
+
+  // The server confirms the token with Google and decides who the user is
+  async loginWithGoogleToken(tokenPayload) {
     try {
       const res = await fetch('/api/auth/oauth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          provider: 'google',
-          credential: response.credential
-        })
+        body: JSON.stringify(tokenPayload)
       });
       const data = await res.json();
       if (!res.ok) {
@@ -202,25 +204,17 @@ const app = {
           scope: 'email profile openid',
           callback: async (tokenResponse) => {
             if (tokenResponse.error) {
-              console.warn('Google OAuth popup response warning:', tokenResponse);
-              this.fallbackGoogleOAuthPrompt();
+              console.warn('Google OAuth popup response warning:', tokenResponse.error);
+              alert('Google orqali kirish yakunlanmadi. Qayta urinib ko‘ring.');
               return;
             }
-            if (tokenResponse.access_token) {
-              try {
-                const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-                  headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
-                });
-                const profile = await infoRes.json();
-                if (profile && profile.email) {
-                  await this.processGoogleOAuth(profile.email, profile.name, profile.picture);
-                  return;
-                }
-              } catch (infoErr) {
-                console.warn('Google userinfo fetch failed:', infoErr);
-              }
+            await this.loginWithGoogleToken({ accessToken: tokenResponse.access_token });
+          },
+          error_callback: (err) => {
+            console.warn('Google popup closed or blocked:', err && err.type);
+            if (err && err.type === 'popup_failed_to_open') {
+              alert('Google oynasi ochilmadi. Brauzerda pop-up oynalarga ruxsat bering.');
             }
-            this.fallbackGoogleOAuthPrompt();
           }
         });
         client.requestAccessToken({ prompt: 'select_account' });
@@ -236,50 +230,8 @@ const app = {
       return;
     }
 
-    // 3. Fallback prompt if Google services are blocked
-    this.fallbackGoogleOAuthPrompt();
-  },
-
-  fallbackGoogleOAuthPrompt() {
-    const enteredEmail = prompt('Google OAuth: Google akkauntingiz email manzilini kiriting:', '');
-    if (!enteredEmail || !enteredEmail.includes('@')) {
-      alert('Haqiqiy Google pochtasi kiritilishi shart.');
-      return;
-    }
-    const cleanEmail = enteredEmail.toLowerCase().trim();
-    const suggestedName = cleanEmail.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-    this.processGoogleOAuth(cleanEmail, suggestedName);
-  },
-
-  async processGoogleOAuth(email, name, picture) {
-    try {
-      const res = await fetch('/api/auth/oauth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          name,
-          picture,
-          provider: 'google'
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || 'Google Sign-In failed');
-        return;
-      }
-
-      this.authToken = data.token;
-      this.currentUser = data.user;
-      localStorage.setItem('peakmock_jwt', data.token);
-
-      document.getElementById('authGateOverlay').classList.add('hidden');
-      this.updateUserUI();
-      await this.loadTests();
-    } catch (err) {
-      alert('Authentication error: ' + err.message);
-    }
+    // 3. Google's script did not load (ad blocker or no connection)
+    alert('Google xizmati yuklanmadi. Internetni yoki reklama bloklovchini tekshirib, sahifani yangilang.');
   },
 
   updateUserUI() {

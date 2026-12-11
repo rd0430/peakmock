@@ -1,7 +1,7 @@
 {
   "name": "peakmock",
   "version": "1.0.0",
-  "description": "PeakMock \u2014 Enterprise IELTS & Digital SAT Mock and Practice Platform",
+  "description": "PeakMock — Enterprise IELTS & Digital SAT Mock and Practice Platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -15,6 +15,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "google-auth-library": "^10.9.1",
     "jsonwebtoken": "^9.0.2",
     "multer": "^1.4.5-lts.1"
   }
