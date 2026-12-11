@@ -149,7 +149,7 @@ module.exports = [
       { id: 'q25', type: 'mcq', category: 'Boundaries',
         passage: 'Penicillin was discovered by accident _______ Alexander Fleming noticed that mould had killed the bacteria in one of his dishes.',
         prompt: 'Which choice completes the text so that it conforms to the conventions of Standard English?',
-        options: ABCD('accident,', 'accident:', 'accident;', 'accident. When'), answer: 'B',
+        options: ABCD('accident,', 'accident:', 'accident', 'accident. When'), answer: 'B',
         explanation: 'A colon introduces the explanation of how the accident happened; the second part is an independent clause.' },
       { id: 'q26', type: 'mcq', category: 'Transitions',
         passage: 'Wind turbines produce no emissions while operating. _______ they produce electricity only when the wind blows, so they must be combined with other sources or with energy storage.',
