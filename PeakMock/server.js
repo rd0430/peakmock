@@ -9,6 +9,7 @@ const multer = require('multer');
 const { GoogleGenAI, Type } = require('@google/genai');
 const { SEED_TESTS: LEGACY_SEED } = require('./data/seed');
 const OPEN_CONTENT = require('./data/open-content');
+const { checkAnswers, publicTest } = require('./scoring');
 const SEED_TESTS = [...OPEN_CONTENT, ...LEGACY_SEED];
 
 const app = express();
@@ -354,14 +355,22 @@ app.get('/api/tests', (req, res) => {
   if (exam) list = list.filter((t) => t.exam.toLowerCase() === exam.toLowerCase());
   if (section) list = list.filter((t) => t.section.toLowerCase() === section.toLowerCase());
   if (part) list = list.filter((t) => t.part.toLowerCase() === part.toLowerCase());
-  res.json({ tests: list });
+  res.json({ tests: list.map(publicTest) });
 });
 
 app.get('/api/tests/:id', (req, res) => {
   const db = loadDB();
   const test = db.tests.find((t) => t.id === req.params.id);
   if (!test) return res.status(404).json({ error: 'Test topilmadi.' });
-  res.json({ test });
+  res.json({ test: publicTest(test) });
+});
+
+// Scores a finished attempt and returns the correct answers with explanations
+app.post('/api/tests/:id/check', rateLimit(60 * 1000, 120), (req, res) => {
+  const db = loadDB();
+  const test = db.tests.find((t) => t.id === req.params.id);
+  if (!test) return res.status(404).json({ error: 'Test topilmadi.' });
+  res.json(checkAnswers(test, req.body && req.body.answers));
 });
 
 // ================= HISTORY ROUTES =================

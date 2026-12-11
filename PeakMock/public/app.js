@@ -437,37 +437,6 @@ const app = {
     return t === 'gap' || t === 'gap_fill' || t === 'spr' || !(q.options && q.options.length);
   },
 
-  normalizeAnswer(v) {
-    return String(v == null ? '' : v)
-      .toLowerCase()
-      .replace(/[‘’]/g, "'")
-      .replace(/[.,;:!?"]+$/g, '')
-      .replace(/^(a|an|the)\s+/, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  },
-
-  toNumber(v) {
-    const s = String(v).replace(/,/g, '').replace(/−/g, '-').trim();
-    if (/^-?\d+(\.\d+)?$/.test(s) || /^-?\.\d+$/.test(s)) return Number(s);
-    const f = s.match(/^(-?\d+)\s*\/\s*(\d+)$/);
-    if (f && Number(f[2]) !== 0) return Number(f[1]) / Number(f[2]);
-    return null;
-  },
-
-  // Accepts several correct forms separated by "|", e.g. "two|2"
-  isAnswerCorrect(q, userAns) {
-    if (userAns == null || userAns === '') return false;
-    const accepted = String(q.answer || '').split('|').map((a) => a.trim()).filter(Boolean);
-    const u = this.normalizeAnswer(userAns);
-    return accepted.some((a) => {
-      if (this.normalizeAnswer(a) === u) return true;
-      const na = this.toNumber(a);
-      const nu = this.toNumber(userAns);
-      return na !== null && nu !== null && Math.abs(na - nu) < 1e-6;
-    });
-  },
-
   ieltsBandFromRaw(correct, total) {
     if (!total) return '—';
     const r = Math.round((correct / total) * 40); // scale to the official 40-question table
@@ -1265,9 +1234,18 @@ const app = {
     this.renderAdminQuestionsList();
   },
 
-  editTest(testId) {
-    const t = this.tests.find(x => x.id === testId);
-    if (!t) return;
+  async editTest(testId) {
+    // The public test list has no answers, so the full test comes from the admin API
+    let t;
+    try {
+      const res = await fetch('/api/admin/tests', { headers: { Authorization: `Bearer ${this.authToken}` } });
+      if (!res.ok) throw new Error('Testni yuklab bo‘lmadi. Qayta kirib ko‘ring.');
+      t = ((await res.json()).tests || []).find(x => x.id === testId);
+      if (!t) throw new Error('Test topilmadi.');
+    } catch (err) {
+      alert('Xatolik: ' + err.message);
+      return;
+    }
     this.switchAdminMode('manual');
     this.editingTestId = t.id;
     const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val == null ? '' : val; };
@@ -1693,16 +1671,43 @@ const app = {
 
   // ================= 8. FINISH & EVALUATION =================
   async finishTest() {
-    clearInterval(this.timerInterval);
+    if (this.isChecking) return;
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     const questions = this.activeTest.questions || [];
-    let correct = 0;
 
+    // Answers are checked on the server; the correct ones arrive only now
+    let checked = { correct: 0, results: [] };
+    if (questions.length) {
+      this.isChecking = true;
+      try {
+        const res = await fetch(`/api/tests/${encodeURIComponent(this.activeTest.id)}/check`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answers: this.userAnswers })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Server xatosi');
+        checked = data;
+      } catch (err) {
+        alert(`Javoblarni tekshirib bo‘lmadi: ${err.message}\nJavoblaringiz saqlanib turibdi. Internetni tekshirib, yakunlash tugmasini qayta bosing.`);
+        return;
+      } finally {
+        this.isChecking = false;
+      }
+    }
+    clearInterval(this.timerInterval);
+
+    const correct = checked.correct;
+    const byId = new Map(checked.results.map(r => [r.id, r]));
     const breakdown = questions.map((q, idx) => {
       const raw = this.userAnswers[q.id];
-      const isRight = this.isAnswerCorrect(q, raw);
-      if (isRight) correct++;
-      return { q, idx: idx + 1, userAns: raw && String(raw).trim() ? raw : 'Not answered', isRight };
+      const r = byId.get(q.id) || {};
+      return {
+        q: { ...q, answer: r.answer, explanation: r.explanation },
+        idx: idx + 1,
+        userAns: raw && String(raw).trim() ? raw : 'Not answered',
+        isRight: Boolean(r.correct)
+      };
     });
 
     const total = questions.length;
