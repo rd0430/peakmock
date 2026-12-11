@@ -293,8 +293,8 @@ const app = {
     if (candBadge) candBadge.textContent = `Candidate: ${name}`;
 
     // STRICT ADMIN VISIBILITY RULE:
-    // Admin panel faqat va faqat rozimatovdoniyor4@gmail.com ga ko‘rinsin!
-    const isSuperAdmin = (email === 'rozimatovdoniyor4@gmail.com');
+    // Admin panel faqat server tasdiqlagan administratorga ko‘rinadi (ADMIN_EMAIL).
+    const isSuperAdmin = Boolean(this.currentUser && this.currentUser.isAdmin);
 
     document.querySelectorAll('.admin-nav-link').forEach(btn => {
       if (isSuperAdmin) {
@@ -388,9 +388,8 @@ const app = {
       document.getElementById('viewSatDashboard').classList.remove('hidden');
       this.renderSatCards();
     } else if (viewName === 'admin') {
-      const email = (this.currentUser && this.currentUser.email) ? this.currentUser.email.toLowerCase().trim() : '';
-      if (email !== 'rozimatovdoniyor4@gmail.com') {
-        alert('Ruxsat etilmagan: Admin panel faqat rozimatovdoniyor4@gmail.com uchun ochiq.');
+      if (!(this.currentUser && this.currentUser.isAdmin)) {
+        alert('Ruxsat etilmagan: Admin panel faqat administrator uchun ochiq.');
         this.switchView(this.currentPlatform === 'IELTS' ? 'ielts-home' : 'sat-dashboard');
         return;
       }
@@ -417,6 +416,146 @@ const app = {
     }
   },
 
+  // ================= SHARED HELPERS =================
+  esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
+  // "A. Paris" -> "A"; "TRUE" -> "TRUE"
+  optionKey(opt) {
+    const m = String(opt).match(/^([A-Z])[.)]\s/);
+    return m ? m[1] : String(opt).trim();
+  },
+
+  isTextAnswerType(q) {
+    const t = String(q.type || '').toLowerCase();
+    return t === 'gap' || t === 'gap_fill' || t === 'spr' || !(q.options && q.options.length);
+  },
+
+  normalizeAnswer(v) {
+    return String(v == null ? '' : v)
+      .toLowerCase()
+      .replace(/[‘’]/g, "'")
+      .replace(/[.,;:!?"]+$/g, '')
+      .replace(/^(a|an|the)\s+/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  },
+
+  toNumber(v) {
+    const s = String(v).replace(/,/g, '').replace(/−/g, '-').trim();
+    if (/^-?\d+(\.\d+)?$/.test(s) || /^-?\.\d+$/.test(s)) return Number(s);
+    const f = s.match(/^(-?\d+)\s*\/\s*(\d+)$/);
+    if (f && Number(f[2]) !== 0) return Number(f[1]) / Number(f[2]);
+    return null;
+  },
+
+  // Accepts several correct forms separated by "|", e.g. "two|2"
+  isAnswerCorrect(q, userAns) {
+    if (userAns == null || userAns === '') return false;
+    const accepted = String(q.answer || '').split('|').map((a) => a.trim()).filter(Boolean);
+    const u = this.normalizeAnswer(userAns);
+    return accepted.some((a) => {
+      if (this.normalizeAnswer(a) === u) return true;
+      const na = this.toNumber(a);
+      const nu = this.toNumber(userAns);
+      return na !== null && nu !== null && Math.abs(na - nu) < 1e-6;
+    });
+  },
+
+  ieltsBandFromRaw(correct, total) {
+    if (!total) return '—';
+    const r = Math.round((correct / total) * 40); // scale to the official 40-question table
+    const table = [[39, 9], [37, 8.5], [35, 8], [33, 7.5], [30, 7], [27, 6.5], [23, 6], [19, 5.5], [15, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5]];
+    for (const [min, band] of table) if (r >= min) return band.toFixed(1);
+    return r > 0 ? '2.0' : '0.0';
+  },
+
+  satScaledFromRaw(correct, total) {
+    if (!total) return '—';
+    const scaled = 200 + Math.round(((correct / total) * 600) / 10) * 10; // 200–800 per section
+    return String(scaled);
+  },
+
+  sourceLineHtml(test) {
+    const s = test.source;
+    if (!s || !s.name) return '';
+    const name = this.esc(s.name);
+    const link = s.url ? `<a href="${this.esc(s.url)}" target="_blank" rel="noopener">${name}</a>` : name;
+    return `<p class="pm-source-line">Manba: ${link}${s.license ? ` · ${this.esc(s.license)}` : ''}</p>`;
+  },
+
+  // ================= LISTENING TEXT-TO-SPEECH =================
+  ttsLines(test) {
+    return String(test.transcript || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => {
+        const m = l.match(/^([A-Z][A-Z .'-]{1,30}):\s*(.*)$/);
+        return m ? { speaker: m[1], text: m[2] } : { speaker: '', text: l };
+      });
+  },
+
+  ttsPlay() {
+    if (!('speechSynthesis' in window)) {
+      alert('Brauzeringiz ovozli o‘qishni qo‘llab-quvvatlamaydi. Chrome yoki Edge’dan foydalaning.');
+      return;
+    }
+    const synth = window.speechSynthesis;
+    if (synth.paused) {
+      synth.resume();
+      this.ttsSetStatus('Eshittirilmoqda…');
+      return;
+    }
+    if (synth.speaking) return;
+    const lines = this.ttsLines(this.activeTest);
+    const voices = synth.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
+    const speakers = [...new Set(lines.map((l) => l.speaker))];
+    const voiceFor = (sp) => (voices.length ? voices[speakers.indexOf(sp) % voices.length] : null);
+    this.ttsIndex = 0;
+    const speakNext = () => {
+      if (!this.activeTest || this.ttsIndex >= lines.length) {
+        this.ttsSetStatus('Audio tugadi. Javoblaringizni tekshiring.');
+        return;
+      }
+      const line = lines[this.ttsIndex++];
+      const u = new SpeechSynthesisUtterance(line.text);
+      const v = voiceFor(line.speaker);
+      if (v) u.voice = v;
+      u.lang = v ? v.lang : 'en-GB';
+      u.rate = 0.95;
+      u.pitch = speakers.indexOf(line.speaker) % 2 ? 0.9 : 1.05;
+      u.onend = speakNext;
+      synth.speak(u);
+    };
+    this.ttsSetStatus('Eshittirilmoqda…');
+    speakNext();
+  },
+
+  ttsPause() {
+    if (window.speechSynthesis && window.speechSynthesis.speaking) {
+      window.speechSynthesis.pause();
+      this.ttsSetStatus('Pauza');
+    }
+  },
+
+  ttsStop() {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    this.ttsIndex = 0;
+    this.ttsSetStatus('To‘xtatildi');
+  },
+
+  ttsSetStatus(text) {
+    const el = document.getElementById('ttsStatus');
+    if (el) el.textContent = text;
+  },
+
   // ================= 3. TESTS DATA & CATALOG =================
   async loadTests() {
     try {
@@ -436,15 +575,18 @@ const app = {
     this.currentPartFilter = part;
     this.switchView('ielts-home');
 
-    const isListening = section.toLowerCase() === 'listening';
-    document.getElementById('hubBannerHeading').textContent = isListening 
-      ? 'Listening Real Exam Materials' 
-      : 'Reading Real Exam Materials';
-    document.getElementById('hubBannerSubtitle').textContent = isListening
-      ? 'Practise with authentic IELTS materials. Check your answers and learn with transcripts.'
-      : 'Authentic academic passages from recent Computer-Delivered IELTS exams.';
+    const sec = section.toLowerCase();
+    const banners = {
+      listening: ['Listening Practice Tests', 'Listen to each recording (or the built-in voice) and answer the questions. Transcripts appear after you finish.'],
+      reading: ['Reading Practice Tests', 'Academic passages based on open sources, with TFNG, multiple-choice and gap-fill questions.'],
+      writing: ['Writing Practice Tasks', 'Task 1 charts and Task 2 essays. Submit your answer for AI feedback.'],
+      speaking: ['Speaking Practice Sets', 'Full Part 1–3 question sets. Prepare notes or write your answers for feedback.']
+    };
+    const [heading, sub] = banners[sec] || banners.reading;
+    document.getElementById('hubBannerHeading').textContent = heading;
+    document.getElementById('hubBannerSubtitle').textContent = sub;
 
-    document.getElementById('hubBannerIcon').innerHTML = isListening
+    document.getElementById('hubBannerIcon').innerHTML = sec === 'listening'
       ? `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`
       : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`;
 
@@ -453,11 +595,15 @@ const app = {
   },
 
   renderHubPills() {
-    const isListening = this.currentExamSection.toLowerCase() === 'listening';
+    const sec = this.currentExamSection.toLowerCase();
     const pillsContainer = document.getElementById('hubFilterPills');
-    const parts = isListening
-      ? ['All tests', 'Section 1', 'Section 2', 'Section 3', 'Section 4', 'Full Listening']
-      : ['All tests', 'Passage 1', 'Passage 2', 'Passage 3', 'Full Reading'];
+    const partsBySection = {
+      listening: ['All tests', 'Section 1', 'Section 2', 'Section 3', 'Section 4', 'Full Listening'],
+      reading: ['All tests', 'Passage 1', 'Passage 2', 'Passage 3', 'Full Reading'],
+      writing: ['All tests', 'Task 1', 'Task 2'],
+      speaking: ['All tests']
+    };
+    const parts = partsBySection[sec] || partsBySection.reading;
 
     pillsContainer.innerHTML = parts.map(p => {
       const activeClass = (this.currentPartFilter === p || (this.currentPartFilter === 'All' && p === 'All tests')) ? 'active' : '';
@@ -511,7 +657,7 @@ const app = {
                 <span class="badge-sec">${test.part || 'Section 1'}</span>
                 <span class="badge-new">New</span>
               </div>
-              <h3 class="card-title">${test.title}</h3>
+              <h3 class="card-title">${this.esc(test.title)}</h3>
             </div>
           </div>
           <div class="card-bottom-row">
@@ -533,13 +679,13 @@ const app = {
   },
 
   openSpeakingPractice() {
-    const speakingTest = this.tests.find(t => t.exam === 'IELTS' && t.section === 'Speaking') || this.tests[0];
-    if (speakingTest) this.startIeltsTest(speakingTest.id);
+    if (this.currentPlatform !== 'IELTS') this.setPlatform('IELTS');
+    this.filterIelts('Speaking', 'All');
   },
 
   openWritingPractice() {
-    const writingTest = this.tests.find(t => t.exam === 'IELTS' && t.section === 'Writing') || this.tests[0];
-    if (writingTest) this.startIeltsTest(writingTest.id);
+    if (this.currentPlatform !== 'IELTS') this.setPlatform('IELTS');
+    this.filterIelts('Writing', 'All');
   },
 
   getThumbnailSvg(type) {
@@ -756,62 +902,50 @@ const app = {
 
   initAdminExamDefaults() {
     this.adminQuestions = [];
-    this.addAdminQuestion(); // add 1 initial question
+    this.editingTestId = null;
+    this.onAdminExamChange();
+    this.renderAdminQuestionsList();
+    this.switchAdminMode('manual');
   },
 
-  onAdminExamChange() {
+  onAdminExamChange(keepValues) {
     const exam = document.getElementById('admExam').value;
     const secSelect = document.getElementById('admSection');
-    if (exam === 'SAT') {
-      secSelect.innerHTML = `
-        <option value="Reading & Writing">Reading & Writing</option>
-        <option value="Math">Math</option>
-      `;
-      document.getElementById('admPart').value = 'Paper #5';
-      document.getElementById('admDuration').value = 32;
-    } else {
-      secSelect.innerHTML = `
-        <option value="Reading">Reading</option>
-        <option value="Listening">Listening</option>
-        <option value="Writing">Writing</option>
-        <option value="Speaking">Speaking</option>
-      `;
-      document.getElementById('admPart').value = 'Passage 1';
-      document.getElementById('admDuration').value = 20;
+    const current = secSelect.value;
+    const sections = exam === 'SAT' ? ['Reading & Writing', 'Math'] : ['Reading', 'Listening', 'Writing', 'Speaking'];
+    secSelect.innerHTML = sections.map(s => `<option value="${s}">${s}</option>`).join('');
+    if (keepValues && sections.includes(current)) secSelect.value = current;
+    if (!keepValues) {
+      document.getElementById('admPart').value = exam === 'SAT' ? 'Module 1' : 'Passage 1';
+      document.getElementById('admDuration').value = exam === 'SAT' ? 32 : 20;
     }
+    this.onAdminSectionChange(keepValues);
   },
 
-  addAdminQuestion() {
+  // Shows only the fields that matter for the chosen section.
+
+  addAdminQuestion(preset) {
     const typeSelect = document.getElementById('admQuestionTypeSelect');
-    const selectedType = typeSelect ? typeSelect.value : 'mcq';
-    const qIndex = this.adminQuestions.length + 1;
-
-    let defaultOptions = [];
-    let defaultAnswer = '';
-
-    if (selectedType === 'mcq') {
-      defaultOptions = ['A. Option 1', 'B. Option 2', 'C. Option 3', 'D. Option 4'];
-      defaultAnswer = 'A';
-    } else if (selectedType === 'tfng') {
-      defaultOptions = ['TRUE', 'FALSE', 'NOT GIVEN'];
-      defaultAnswer = 'TRUE';
-    } else if (selectedType === 'ynng') {
-      defaultOptions = ['YES', 'NO', 'NOT GIVEN'];
-      defaultAnswer = 'YES';
-    } else {
-      defaultOptions = [];
-      defaultAnswer = '';
-    }
-
+    const selectedType = preset && preset.type ? preset.type : (typeSelect ? typeSelect.value : 'mcq');
+    const defaults = {
+      mcq: [['A. ', 'B. ', 'C. ', 'D. '], 'A'],
+      tfng: [['TRUE', 'FALSE', 'NOT GIVEN'], 'TRUE'],
+      ynng: [['YES', 'NO', 'NOT GIVEN'], 'YES'],
+      matching: [['A. ', 'B. ', 'C. ', 'D. ', 'E. '], 'A'],
+      gap: [[], ''],
+      spr: [[], '']
+    };
+    const [opts, ans] = defaults[selectedType] || defaults.mcq;
     this.adminQuestions.push({
-      id: `q_${Date.now()}_${qIndex}`,
+      id: `q${this.adminQuestions.length + 1}`,
       type: selectedType,
-      prompt: `Question ${qIndex} prompt...`,
-      options: defaultOptions,
-      answer: defaultAnswer,
-      explanation: 'Explanation for candidate...'
+      passage: '',
+      prompt: '',
+      options: opts.slice(),
+      answer: ans,
+      explanation: '',
+      ...(preset || {})
     });
-
     this.renderAdminQuestionsList();
   },
 
@@ -822,87 +956,96 @@ const app = {
 
   renderAdminQuestionsList() {
     const listEl = document.getElementById('admQuestionsList');
+    const countEl = document.getElementById('admQuestionsCount');
+    if (countEl) countEl.textContent = `${this.adminQuestions.length} ta savol`;
     if (this.adminQuestions.length === 0) {
-      listEl.innerHTML = '<p style="font-size: 13px; color: #64748b;">No questions added yet. Click "+ Add Question" above.</p>';
+      listEl.innerHTML = '<p style="font-size: 13px; color: #64748b;">Hali savol yo‘q. Yuqoridan turini tanlab “Add Question” bosing yoki pastdagi “Tez qo‘shish” maydoniga savollarni joylang.</p>';
       return;
     }
-
-    listEl.innerHTML = this.adminQuestions.map((q, idx) => `
+    const e = (v) => this.esc(v);
+    const typeNames = { mcq: 'Multiple choice', tfng: 'True/False/Not Given', ynng: 'Yes/No/Not Given', gap: 'Gap fill / short answer', matching: 'Matching', spr: 'SAT grid-in (raqam)' };
+    listEl.innerHTML = this.adminQuestions.map((q, idx) => {
+      const hasOptions = !['gap', 'gap_fill', 'spr'].includes(q.type);
+      return `
       <div class="qb-question-item">
         <div class="qb-q-top">
-          <span class="qb-q-title">#${idx + 1} — Format: ${q.type.toUpperCase()}</span>
-          <button type="button" class="btn-remove-q" onclick="app.removeAdminQuestion(${idx})">Remove</button>
+          <span class="qb-q-title">#${idx + 1} — ${typeNames[q.type] || q.type}</span>
+          <span style="display:flex; gap:6px;">
+            <button type="button" class="btn-remove-q" style="background:#e2e8f0;color:#0f172a" onclick="app.moveAdminQuestion(${idx}, -1)" title="Yuqoriga">↑</button>
+            <button type="button" class="btn-remove-q" style="background:#e2e8f0;color:#0f172a" onclick="app.moveAdminQuestion(${idx}, 1)" title="Pastga">↓</button>
+            <button type="button" class="btn-remove-q" onclick="app.removeAdminQuestion(${idx})">O‘chirish</button>
+          </span>
         </div>
-        
         <div class="form-group" style="margin-bottom: 10px;">
-          <label>Question Prompt / Task</label>
-          <input type="text" value="${q.prompt}" oninput="app.adminQuestions[${idx}].prompt = this.value" required>
+          <label>Savol matni <span class="required">*</span></label>
+          <textarea rows="2" oninput="app.adminQuestions[${idx}].prompt = this.value">${e(q.prompt)}</textarea>
         </div>
-
-        ${q.options.length > 0 ? `
-          <div class="form-group" style="margin-bottom: 10px;">
-            <label>Options (comma separated)</label>
-            <input type="text" value="${q.options.join(', ')}" oninput="app.adminQuestions[${idx}].options = this.value.split(',').map(s=>s.trim())">
-          </div>
-        ` : ''}
-
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label>Savolga oid qisqa matn (ixtiyoriy — SAT uslubidagi savollar uchun)</label>
+          <textarea rows="2" oninput="app.adminQuestions[${idx}].passage = this.value">${e(q.passage || '')}</textarea>
+        </div>
+        ${hasOptions ? `
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label>Variantlar (har biri alohida qatorda)</label>
+          <textarea rows="4" oninput="app.adminQuestions[${idx}].options = this.value.split('\\n').map(s => s.trim()).filter(Boolean)">${e((q.options || []).join('\n'))}</textarea>
+        </div>` : ''}
         <div style="display: grid; grid-template-columns: 1fr 1.5fr; gap: 12px;">
           <div class="form-group">
-            <label>Correct Answer Key <span class="required">*</span></label>
-            <input type="text" value="${q.answer}" oninput="app.adminQuestions[${idx}].answer = this.value.trim()" placeholder="e.g. A or TRUE or answer word" required>
+            <label>To‘g‘ri javob <span class="required">*</span></label>
+            <input type="text" value="${e(q.answer)}" oninput="app.adminQuestions[${idx}].answer = this.value.trim()" placeholder="${hasOptions ? 'A yoki TRUE' : 'javob|muqobil javob'}">
           </div>
           <div class="form-group">
-            <label>Detailed Explanation</label>
-            <input type="text" value="${q.explanation}" oninput="app.adminQuestions[${idx}].explanation = this.value" placeholder="Why this is the correct answer">
+            <label>Izoh (nega to‘g‘ri)</label>
+            <input type="text" value="${e(q.explanation || '')}" oninput="app.adminQuestions[${idx}].explanation = this.value">
           </div>
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   },
+
+  // Quick-add: turns pasted plain text into questions, no AI needed.
+  // Format (blank line between questions):
+  //   1. Question text
+  //   A) option   B) option ...      (or TRUE/FALSE/NOT GIVEN questions with no options)
+  //   Answer: B
+  //   Explanation: ... (optional)
 
   async submitNewTest(e) {
     e.preventDefault();
-    const exam = document.getElementById('admExam').value;
-    const section = document.getElementById('admSection').value;
-    const part = document.getElementById('admPart').value.trim();
-    const title = document.getElementById('admTitle').value.trim();
-    const durationMinutes = Number(document.getElementById('admDuration').value) || 20;
-    const passage = document.getElementById('admPassage').value.trim();
-
-    if (this.adminQuestions.length === 0) {
-      alert('Please add at least 1 question to the test.');
+    const payload = this.collectAdminForm();
+    const needsQuestions = payload.section !== 'Writing' && payload.section !== 'Speaking';
+    if (needsQuestions && payload.questions.length === 0) {
+      alert('Kamida 1 ta savol qo‘shing.');
+      return;
+    }
+    const noAnswer = payload.questions.findIndex(q => !q.prompt || !q.answer);
+    if (needsQuestions && noAnswer >= 0) {
+      alert(`#${noAnswer + 1}-savolda matn yoki to‘g‘ri javob yo‘q.`);
+      return;
+    }
+    if (!needsQuestions && !payload.prompt) {
+      alert('Writing/Speaking uchun topshiriq matnini kiriting.');
       return;
     }
 
+    const isEdit = Boolean(this.editingTestId);
     try {
-      const res = await fetch('/api/admin/tests', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.authToken}`
-        },
-        body: JSON.stringify({
-          exam,
-          section,
-          part,
-          title,
-          durationMinutes,
-          passage,
-          questions: this.adminQuestions
-        })
+      const res = await fetch(isEdit ? `/api/admin/tests/${encodeURIComponent(this.editingTestId)}` : '/api/admin/tests', {
+        method: isEdit ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.authToken}` },
+        body: JSON.stringify(payload)
       });
-
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || 'Failed to publish test.');
+        alert(data.error || 'Saqlab bo‘lmadi.');
         return;
       }
-
-      alert('Test successfully created and saved to database!');
+      alert(isEdit ? 'O‘zgarishlar saqlandi!' : 'Test bazaga qo‘shildi!');
       await this.loadTests();
-      this.switchView('ielts-home');
+      this.resetAdminForm();
+      this.loadAdminTestsList();
     } catch (err) {
-      alert('Error publishing test: ' + err.message);
+      alert('Xatolik: ' + err.message);
     }
   },
 
@@ -910,31 +1053,287 @@ const app = {
     const wrap = document.getElementById('adminTableWrap');
     wrap.classList.toggle('hidden');
     const isShowing = !wrap.classList.contains('hidden');
-    document.getElementById('adminToggleListText').textContent = isShowing ? 'Hide Tests Database' : 'View All Tests in DB';
-    if (isShowing) {
-      this.loadAdminTestsList();
-    }
+    document.getElementById('adminToggleListText').textContent = isShowing ? 'Ro‘yxatni yashirish' : 'Barcha testlar';
+    if (isShowing) this.loadAdminTestsList();
   },
 
   loadAdminTestsList() {
     const tbody = document.getElementById('adminTestsTableBody');
-    if (this.tests.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No tests in database.</td></tr>';
+    if (!tbody) return;
+    const q = (document.getElementById('admTableSearch') || {}).value || '';
+    const exam = (document.getElementById('admTableExam') || {}).value || 'All';
+    let list = this.tests;
+    if (exam !== 'All') list = list.filter(t => t.exam === exam);
+    if (q.trim()) {
+      const s = q.toLowerCase();
+      list = list.filter(t => `${t.title} ${t.section} ${t.part}`.toLowerCase().includes(s));
+    }
+    const summary = document.getElementById('admTableSummary');
+    if (summary) {
+      const count = (ex) => this.tests.filter(t => t.exam === ex).length;
+      summary.textContent = `Jami: ${this.tests.length} ta test (IELTS ${count('IELTS')}, SAT ${count('SAT')}). Ko‘rsatilmoqda: ${list.length}`;
+    }
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Test topilmadi.</td></tr>';
       return;
     }
-
-    tbody.innerHTML = this.tests.map(t => `
+    const e = (v) => this.esc(v);
+    tbody.innerHTML = list.map(t => `
       <tr>
-        <td><strong>${t.exam}</strong></td>
-        <td>${t.section} (${t.part || 'P1'})</td>
-        <td>${t.title}</td>
-        <td>${t.questions ? t.questions.length : 0} questions</td>
-        <td>${t.durationMinutes} min</td>
-        <td>
-          <button class="btn-del-test" onclick="app.deleteTest('${t.id}')">Delete</button>
+        <td><strong>${e(t.exam)}</strong></td>
+        <td>${e(t.section)} (${e(t.part || '')})</td>
+        <td>${e(t.title)}${t.source && t.source.name ? `<br><small style="color:#64748b">${e(t.source.name)}</small>` : ''}</td>
+        <td>${t.questions ? t.questions.length : 0}</td>
+        <td>${e(t.durationMinutes)} min</td>
+        <td style="white-space:nowrap">
+          <button class="btn-del-test" style="background:#0d9488" onclick="app.editTest('${e(t.id)}')">Tahrirlash</button>
+          <button class="btn-del-test" onclick="app.deleteTest('${e(t.id)}')">O‘chirish</button>
         </td>
-      </tr>
-    `).join('');
+      </tr>`).join('');
+  },
+
+  setTextAnswer(qId, value) {
+    this.userAnswers[qId] = value;
+    if (this.activeTestType === 'IELTS') this.renderCdNavNumbers();
+  },
+
+  onAdminSectionChange(keepValues) {
+    const sec = document.getElementById('admSection').value;
+    const show = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !on); };
+    show('admPassageGroup', sec === 'Reading' || sec === 'Reading & Writing');
+    show('admWikiGroup', sec === 'Reading' || sec === 'Reading & Writing');
+    show('admListeningGroup', sec === 'Listening');
+    show('admPromptGroup', sec === 'Writing' || sec === 'Speaking');
+    show('admImageGroup', sec === 'Writing' || sec === 'Math' || sec === 'Reading');
+    show('admQuestionsSection', sec !== 'Writing' && sec !== 'Speaking');
+    if (!keepValues) {
+      const defaults = { Reading: ['Passage 1', 20], Listening: ['Section 1', 10], Writing: ['Task 2', 40], Speaking: ['Full Speaking', 14], 'Reading & Writing': ['Module 1', 32], Math: ['Module 1', 35] };
+      const d = defaults[sec];
+      if (d) {
+        document.getElementById('admPart').value = d[0];
+        document.getElementById('admDuration').value = d[1];
+      }
+    }
+  },
+
+  moveAdminQuestion(idx, dir) {
+    const j = idx + dir;
+    if (j < 0 || j >= this.adminQuestions.length) return;
+    [this.adminQuestions[idx], this.adminQuestions[j]] = [this.adminQuestions[j], this.adminQuestions[idx]];
+    this.renderAdminQuestionsList();
+  },
+
+  parseQuickQuestions(text) {
+    const blocks = String(text || '').replace(/\r/g, '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+    const out = [];
+    blocks.forEach((block) => {
+      const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+      let prompt = [];
+      const options = [];
+      let answer = '';
+      let explanation = '';
+      let type = '';
+      lines.forEach((line) => {
+        let m;
+        if ((m = line.match(/^(answer|javob|ans|key)\s*[:\-]\s*(.+)$/i))) answer = m[2].trim();
+        else if ((m = line.match(/^(explanation|izoh)\s*[:\-]\s*(.+)$/i))) explanation = m[2].trim();
+        else if ((m = line.match(/^(type|tur)\s*[:\-]\s*(.+)$/i))) type = m[2].trim().toLowerCase();
+        else if ((m = line.match(/^\(?([A-H])[).:]\s+(.+)$/))) options.push(`${m[1]}. ${m[2].trim()}`);
+        else prompt.push(line);
+      });
+      if (!prompt.length) return;
+      const ansUp = answer.toUpperCase();
+      if (!type) {
+        if (options.length) type = 'mcq';
+        else if (['TRUE', 'FALSE', 'NOT GIVEN'].includes(ansUp)) type = 'tfng';
+        else if (['YES', 'NO'].includes(ansUp)) type = 'ynng';
+        else if (/^-?[\d./]+$/.test(answer) && document.getElementById('admExam').value === 'SAT') type = 'spr';
+        else type = 'gap';
+      }
+      const q = { id: '', type, prompt: prompt.join(' '), options, answer, explanation, passage: '' };
+      if (type === 'tfng') { q.options = ['TRUE', 'FALSE', 'NOT GIVEN']; q.answer = ansUp; }
+      if (type === 'ynng') { q.options = ['YES', 'NO', 'NOT GIVEN']; q.answer = ansUp; }
+      if (type === 'mcq' || type === 'matching') q.answer = ansUp.charAt(0);
+      out.push(q);
+    });
+    return out;
+  },
+
+  applyQuickQuestions() {
+    const box = document.getElementById('admQuickText');
+    const parsed = this.parseQuickQuestions(box.value);
+    if (!parsed.length) {
+      alert('Savol topilmadi. Namunaga qarang: savol, variantlar (A) ...), "Answer: B", savollar orasida bo‘sh qator.');
+      return;
+    }
+    const missing = parsed.filter(q => !q.answer).length;
+    parsed.forEach(q => { q.id = `q${this.adminQuestions.length + 1}`; this.adminQuestions.push(q); });
+    this.renderAdminQuestionsList();
+    box.value = '';
+    alert(`${parsed.length} ta savol qo‘shildi.${missing ? ` Diqqat: ${missing} tasida javob ko‘rsatilmagan — pastda to‘ldiring.` : ''}`);
+  },
+
+  async fetchWikipediaPassage() {
+    const q = document.getElementById('admWikiQuery').value.trim();
+    if (!q) return alert('Maqola nomi yoki Wikipedia havolasini kiriting.');
+    const btn = document.getElementById('btnWikiFetch');
+    btn.disabled = true;
+    btn.textContent = 'Yuklanmoqda…';
+    try {
+      const res = await fetch(`/api/admin/wiki?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${this.authToken}` } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Xatolik');
+      const words = data.text.split(/\s+/);
+      // IELTS passages are ~700–900 words: keep whole paragraphs up to ~900 words.
+      let acc = '';
+      for (const para of data.text.split(/\n\n/)) {
+        if ((acc + ' ' + para).split(/\s+/).length > 900 && acc) break;
+        acc += (acc ? '\n\n' : '') + para;
+      }
+      document.getElementById('admPassage').value = acc;
+      if (!document.getElementById('admTitle').value.trim()) document.getElementById('admTitle').value = data.title;
+      document.getElementById('admSourceName').value = data.source.name;
+      document.getElementById('admSourceUrl').value = data.source.url;
+      document.getElementById('admSourceLicense').value = data.source.license;
+      alert(`Matn olindi: ${acc.split(/\s+/).length} so‘z (maqolada jami ${words.length}). Matnni qisqartirib, keyin savollarni qo‘shing.`);
+    } catch (err) {
+      alert('Wikipedia: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Wikipedia’dan olish';
+    }
+  },
+
+  async uploadAdminMedia(inputEl, targetId) {
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    const status = document.getElementById(targetId + 'Status');
+    if (status) status.textContent = 'Yuklanmoqda…';
+    try {
+      const res = await fetch('/api/admin/upload-media', { method: 'POST', headers: { Authorization: `Bearer ${this.authToken}` }, body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Yuklashda xatolik');
+      document.getElementById(targetId).value = data.url;
+      if (status) status.textContent = 'Yuklandi ✓';
+    } catch (err) {
+      if (status) status.textContent = '';
+      alert(err.message);
+    }
+  },
+
+  collectAdminForm() {
+    const v = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const exam = v('admExam');
+    const section = v('admSection');
+    const payload = {
+      exam,
+      section,
+      part: v('admPart'),
+      title: v('admTitle'),
+      category: v('admCategory'),
+      difficulty: v('admDifficulty'),
+      durationMinutes: Number(v('admDuration')) || 20,
+      instructions: v('admInstructions'),
+      passage: v('admPassage'),
+      transcript: v('admTranscript'),
+      audioUrl: v('admAudioUrl'),
+      useTts: section === 'Listening' && !v('admAudioUrl'),
+      prompt: v('admPrompt'),
+      minWords: Number(v('admMinWords')) || undefined,
+      imageUrl: v('admImageUrl'),
+      source: { name: v('admSourceName'), url: v('admSourceUrl'), license: v('admSourceLicense') },
+      questions: section === 'Writing' || section === 'Speaking' ? [] : this.adminQuestions.map((q, i) => ({ ...q, id: q.id || `q${i + 1}` }))
+    };
+    if (exam === 'SAT') {
+      const num = (payload.part.match(/\d+/) || [])[0];
+      payload.paperNumber = Number(v('admPaperNumber')) || (num ? Number(num) : undefined);
+      payload.badge = 'Non-Adaptive';
+    }
+    return payload;
+  },
+
+  resetAdminForm() {
+    document.getElementById('adminTestForm').reset();
+    this.editingTestId = null;
+    this.adminQuestions = [];
+    document.getElementById('admFormModeLabel').textContent = 'Yangi test';
+    document.getElementById('btnCancelEdit').classList.add('hidden');
+    document.getElementById('btnSaveTestLabel').textContent = 'Bazaga saqlash';
+    this.onAdminExamChange();
+    this.renderAdminQuestionsList();
+  },
+
+  editTest(testId) {
+    const t = this.tests.find(x => x.id === testId);
+    if (!t) return;
+    this.switchAdminMode('manual');
+    this.editingTestId = t.id;
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val == null ? '' : val; };
+    set('admExam', t.exam);
+    this.onAdminExamChange(true);
+    set('admSection', t.section);
+    this.onAdminSectionChange(true);
+    set('admPart', t.part);
+    set('admTitle', t.title);
+    set('admCategory', t.category);
+    set('admDifficulty', t.difficulty || 'Medium');
+    set('admDuration', t.durationMinutes);
+    set('admPaperNumber', t.paperNumber);
+    set('admInstructions', t.instructions);
+    set('admPassage', t.passage);
+    set('admTranscript', t.transcript);
+    set('admAudioUrl', t.audioUrl);
+    set('admPrompt', t.prompt);
+    set('admMinWords', t.minWords);
+    set('admImageUrl', t.imageUrl);
+    set('admSourceName', t.source && t.source.name);
+    set('admSourceUrl', t.source && t.source.url);
+    set('admSourceLicense', t.source && t.source.license);
+    this.adminQuestions = (t.questions || []).map(q => ({ ...q, type: String(q.type || 'mcq').toLowerCase() === 'gap_fill' ? 'gap' : String(q.type || 'mcq').toLowerCase(), options: (q.options || []).slice() }));
+    this.renderAdminQuestionsList();
+    document.getElementById('admFormModeLabel').textContent = `Tahrirlash: ${t.title}`;
+    document.getElementById('btnCancelEdit').classList.remove('hidden');
+    document.getElementById('btnSaveTestLabel').textContent = 'O‘zgarishlarni saqlash';
+    document.getElementById('adminCreatorCard').scrollIntoView({ behavior: 'smooth' });
+  },
+
+  async exportTestsJson() {
+    try {
+      const res = await fetch('/api/admin/export', { headers: { Authorization: `Bearer ${this.authToken}` } });
+      if (!res.ok) throw new Error('Eksport qilib bo‘lmadi');
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `peakmock-tests-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (err) {
+      alert(err.message);
+    }
+  },
+
+  async importTestsJson(inputEl) {
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    try {
+      const json = JSON.parse(await file.text());
+      const res = await fetch('/api/admin/import-json', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.authToken}` },
+        body: JSON.stringify(json)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Import xatosi');
+      alert(`Import tugadi: ${data.added} ta yangi, ${data.replaced} ta yangilandi.${data.errors.length ? '\nXatolar:\n' + data.errors.join('\n') : ''}`);
+      await this.loadTests();
+      this.loadAdminTestsList();
+    } catch (err) {
+      alert('JSON fayl o‘qilmadi: ' + err.message);
+    } finally {
+      inputEl.value = '';
+    }
   },
 
   async deleteTest(testId) {
@@ -967,6 +1366,7 @@ const app = {
     this.flaggedQuestions.clear();
     this.testStartTime = Date.now();
     this.timerSecondsLeft = (test.durationMinutes || 20) * 60;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
 
     const candName = this.currentUser ? this.currentUser.name : 'Candidate';
     document.getElementById('cdCandidateName').textContent = `Candidate: ${candName}`;
@@ -974,47 +1374,57 @@ const app = {
     document.getElementById('cdSectionIndicator').textContent = test.part || 'Section 1';
 
     const passagePane = document.getElementById('cdPassageContent');
+    const paragraphs = (text) => this.esc(text).split(/\n\s*\n/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
     let mediaHtml = '';
     if (test.imageUrl) {
       mediaHtml += `
         <div style="margin-bottom: 20px; text-align: center;">
-          <img src="${test.imageUrl}" alt="${test.title}" style="max-width: 100%; max-height: 420px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
-        </div>
-      `;
+          <img src="${this.esc(test.imageUrl)}" alt="${this.esc(test.title)}" style="max-width: 100%; max-height: 420px; border-radius: 8px; border: 1px solid #cbd5e1; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+        </div>`;
     }
     if (test.audioUrl) {
       mediaHtml += `
         <div style="background: #f1f5f9; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
           <audio controls autoplay style="width: 100%;">
-            <source src="${test.audioUrl}" type="audio/mp3">
+            <source src="${this.esc(test.audioUrl)}">
           </audio>
+        </div>`;
+    } else if (test.section === 'Listening' && test.transcript) {
+      mediaHtml += `
+        <div class="pm-tts-box">
+          <p style="font-weight:700; margin-bottom:8px;">🎧 Audio (built-in voice)</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-card-start" onclick="app.ttsPlay()">▶ Play</button>
+            <button type="button" class="btn-card-start" style="background:#64748b" onclick="app.ttsPause()">⏸ Pause</button>
+            <button type="button" class="btn-card-start" style="background:#94a3b8" onclick="app.ttsStop()">■ Stop</button>
+          </div>
+          <p id="ttsStatus" style="font-size:13px; color:#64748b; margin-top:8px;">Press Play to start the recording. The transcript will be shown after you finish.</p>
+        </div>`;
+    }
+    const instructions = test.instructions ? `<p class="pm-instructions">${this.esc(test.instructions)}</p>` : '';
+
+    let body = '';
+    if (test.passage) {
+      body = paragraphs(test.passage);
+    } else if (test.section === 'Listening') {
+      body = '';
+    } else if (test.prompt) {
+      const isSpeaking = test.section === 'Speaking';
+      body = `
+        <div style="background: #f8fafc; border-left: 4px solid var(--brand-teal); padding: 16px 20px; border-radius: 4px; margin-bottom: 20px;">
+          <div style="font-size: 15px; font-weight: 600; color: #1e293b; line-height: 1.7;">${this.esc(test.prompt).replace(/\n/g, '<br>')}</div>
         </div>
-      `;
+        ${isSpeaking ? '<p style="color:#64748b; font-size:13px;">Answer aloud with a timer, or type your answers on the right to get AI feedback.</p>' : (/at least \d+ words/i.test(test.prompt) ? '' : `<p style="color: #64748b; font-size: 13px;">Write at least ${test.minWords || 150} words.</p>`)}`;
+    } else if (test.transcript) {
+      body = `<p><strong>Transcript:</strong></p>${paragraphs(test.transcript)}`;
     }
 
-    if (test.passage) {
-      passagePane.innerHTML = `
-        <h3>${test.title}</h3>
-        ${mediaHtml}
-        ${test.passage.split('\n\n').map(p => `<p>${p}</p>`).join('')}
-      `;
-    } else if (test.transcript) {
-      passagePane.innerHTML = `
-        <h3>${test.title}</h3>
-        ${mediaHtml}
-        <p><strong>Official Audio Transcript:</strong></p>
-        ${test.transcript.split('\n').map(l => `<p style="margin-bottom: 8px;">${l}</p>`).join('')}
-      `;
-    } else if (test.prompt) {
-      passagePane.innerHTML = `
-        <h3>${test.title}</h3>
-        ${mediaHtml}
-        <div style="background: #f8fafc; border-left: 4px solid var(--brand-teal); padding: 16px 20px; border-radius: 4px; margin-bottom: 20px;">
-          <p style="font-size: 15px; font-weight: 600; color: #1e293b; line-height: 1.6;">${test.prompt}</p>
-        </div>
-        <p style="color: #64748b; font-size: 13px;">Write at least ${test.minWords || 150} words.</p>
-      `;
-    }
+    passagePane.innerHTML = `
+      <h3>${this.esc(test.title)}</h3>
+      ${mediaHtml}
+      ${instructions}
+      ${body}
+      ${this.sourceLineHtml(test)}`;
 
     document.getElementById('siteHeader').classList.add('hidden');
     document.getElementById('viewIeltsHome').classList.add('hidden');
@@ -1029,23 +1439,23 @@ const app = {
     const container = document.getElementById('cdQuestionsInner');
     const questions = this.activeTest.questions || [];
     if (questions.length === 0) {
-      if (this.activeTest.section === 'Writing' || this.activeTest.prompt) {
+      if (this.activeTest.section === 'Writing' || this.activeTest.section === 'Speaking' || this.activeTest.prompt) {
+        const isSpeaking = this.activeTest.section === 'Speaking';
         const textVal = this.userAnswers['writing_essay'] || '';
         const wordCount = textVal.trim() ? textVal.trim().split(/\s+/).length : 0;
         container.innerHTML = `
           <div class="cd-question-block" style="display:flex; flex-direction:column; gap:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h4 style="font-size:16px; font-weight:700;">Candidate Response Pane</h4>
+              <h4 style="font-size:16px; font-weight:700;">${isSpeaking ? 'Your answers / notes' : 'Candidate Response Pane'}</h4>
               <span id="liveWordCountBadge" style="font-size:13px; font-weight:700; background:#e0f2fe; color:#0369a1; padding:4px 10px; border-radius:12px;">Words: ${wordCount}</span>
             </div>
-            <textarea id="cdWritingInput" rows="18" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:16px; font-size:15px; line-height:1.7; font-family:inherit;" placeholder="Type your official essay response here..." oninput="app.updateWritingWordCount(this.value)">${textVal}</textarea>
+            <textarea id="cdWritingInput" rows="18" style="width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:16px; font-size:15px; line-height:1.7; font-family:inherit;" placeholder="${isSpeaking ? 'Type what you would say for each question…' : 'Type your essay here…'}" oninput="app.updateWritingWordCount(this.value)">${this.esc(textVal)}</textarea>
             <div style="display:flex; justify-content:flex-end;">
               <button type="button" class="btn-card-start" style="padding:10px 24px; font-size:14px;" onclick="app.submitWritingForAiEvaluation()">
-                Submit Essay for AI Evaluation
+                ${isSpeaking ? 'Get AI Feedback' : 'Submit Essay for AI Evaluation'}
               </button>
             </div>
-          </div>
-        `;
+          </div>`;
         return;
       }
       container.innerHTML = '<p>No questions attached to this section.</p>';
@@ -1053,32 +1463,38 @@ const app = {
     }
 
     const q = questions[this.activeQuestionIdx];
-    const userVal = this.userAnswers[q.id] || null;
+    const userVal = this.userAnswers[q.id];
+    let answerHtml;
+    if (this.isTextAnswerType(q)) {
+      answerHtml = `
+        <input type="text" class="pm-gap-input" value="${this.esc(userVal || '')}" placeholder="Type your answer"
+          oninput="app.setTextAnswer('${q.id}', this.value)" autocomplete="off">`;
+    } else {
+      answerHtml = `<div class="cd-option-list">
+        ${(q.options || []).map((opt, i) => {
+          const isSelected = userVal === this.optionKey(opt);
+          return `<div class="cd-option-item ${isSelected ? 'selected' : ''}" onclick="app.selectCdAnswer('${q.id}', ${i})"><span>${this.esc(opt)}</span></div>`;
+        }).join('')}
+      </div>`;
+    }
 
     container.innerHTML = `
       <div class="cd-question-block">
-        <h4 class="cd-q-prompt">${q.prompt}</h4>
-        <div class="cd-option-list">
-          ${(q.options || []).map(opt => {
-            const optLetter = opt.charAt(0);
-            const isSelected = userVal === optLetter || userVal === opt;
-            return `
-              <div class="cd-option-item ${isSelected ? 'selected' : ''}" onclick="app.selectCdAnswer('${q.id}', '${optLetter}')">
-                <span>${opt}</span>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
-    `;
+        ${q.passage ? `<div class="sat-q-passage">${this.esc(q.passage).replace(/\n/g, '<br>')}</div>` : ''}
+        <h4 class="cd-q-prompt">${this.esc(q.prompt)}</h4>
+        ${answerHtml}
+      </div>`;
 
     const isFlagged = this.flaggedQuestions.has(q.id);
     const flagBtn = document.querySelectorAll('.cd-tool-btn')[0];
     if (flagBtn) flagBtn.classList.toggle('active', isFlagged);
   },
 
-  selectCdAnswer(qId, val) {
-    this.userAnswers[qId] = val;
+  // Called with the option index; stores the option key ("A" or "TRUE").
+
+  selectCdAnswer(qId, optIdx) {
+    const q = (this.activeTest.questions || []).find(x => x.id === qId);
+    this.userAnswers[qId] = q && typeof optIdx === 'number' ? this.optionKey(q.options[optIdx]) : optIdx;
     this.renderCdQuestion();
     this.renderCdNavNumbers();
   },
@@ -1170,10 +1586,11 @@ const app = {
   exitTest() {
     if (confirm('Exit test? Unsubmitted responses will be cleared.')) {
       clearInterval(this.timerInterval);
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
       document.getElementById('siteHeader').classList.remove('hidden');
       document.getElementById('viewTestRunnerIelts').classList.add('hidden');
       document.getElementById('viewTestRunnerSat').classList.add('hidden');
-      this.switchView('ielts-home');
+      this.switchView(this.activeTestType === 'SAT' ? 'sat-dashboard' : 'ielts-home');
     }
   },
 
@@ -1207,27 +1624,34 @@ const app = {
     const total = questions.length;
     document.getElementById('satQuestionCounter').textContent = `Question ${this.activeQuestionIdx + 1} of ${total}`;
 
-    const userVal = this.userAnswers[q.id] || null;
+    const userVal = this.userAnswers[q.id];
+    let answerHtml;
+    if (this.isTextAnswerType(q)) {
+      answerHtml = `
+        <div class="pm-spr-box">
+          <label style="font-size:13px; color:#475569;">Enter your answer (fractions like 3/4 or decimals are accepted)</label>
+          <input type="text" class="pm-gap-input" value="${this.esc(userVal || '')}" maxlength="10"
+            oninput="app.setTextAnswer('${q.id}', this.value)" autocomplete="off">
+        </div>`;
+    } else {
+      answerHtml = `<div class="sat-options-wrap">
+        ${(q.options || []).map((opt, i) => {
+          const isSelected = userVal === this.optionKey(opt);
+          return `<div class="sat-opt-choice ${isSelected ? 'selected' : ''}" onclick="app.selectSatAnswer('${q.id}', ${i})"><span>${this.esc(opt)}</span></div>`;
+        }).join('')}
+      </div>`;
+    }
 
     container.innerHTML = `
-      ${q.passage ? `<div class="sat-q-passage">${q.passage}</div>` : ''}
-      <h3 class="sat-q-question">${q.prompt}</h3>
-      <div class="sat-options-wrap">
-        ${(q.options || []).map(opt => {
-          const letter = opt.charAt(0);
-          const isSelected = userVal === letter || userVal === opt;
-          return `
-            <div class="sat-opt-choice ${isSelected ? 'selected' : ''}" onclick="app.selectSatAnswer('${q.id}', '${letter}')">
-              <span>${opt}</span>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
+      ${q.passage ? `<div class="sat-q-passage">${this.esc(q.passage).replace(/\n/g, '<br>')}</div>` : ''}
+      <h3 class="sat-q-question">${this.esc(q.prompt)}</h3>
+      ${answerHtml}
+      ${this.activeQuestionIdx === total - 1 ? this.sourceLineHtml(this.activeTest) : ''}`;
   },
 
-  selectSatAnswer(qId, val) {
-    this.userAnswers[qId] = val;
+  selectSatAnswer(qId, optIdx) {
+    const q = (this.activeTest.questions || []).find(x => x.id === qId);
+    this.userAnswers[qId] = q && typeof optIdx === 'number' ? this.optionKey(q.options[optIdx]) : optIdx;
     this.renderSatRunnerQuestion();
   },
 
@@ -1270,14 +1694,15 @@ const app = {
   // ================= 8. FINISH & EVALUATION =================
   async finishTest() {
     clearInterval(this.timerInterval);
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
     const questions = this.activeTest.questions || [];
     let correct = 0;
 
     const breakdown = questions.map((q, idx) => {
-      const userAns = this.userAnswers[q.id] || 'Not answered';
-      const isRight = userAns.toUpperCase() === q.answer.toUpperCase();
+      const raw = this.userAnswers[q.id];
+      const isRight = this.isAnswerCorrect(q, raw);
       if (isRight) correct++;
-      return { q, idx: idx + 1, userAns, isRight };
+      return { q, idx: idx + 1, userAns: raw && String(raw).trim() ? raw : 'Not answered', isRight };
     });
 
     const total = questions.length;
@@ -1286,30 +1711,40 @@ const app = {
     const m = Math.floor(timeSpentSec / 60);
     const s = timeSpentSec % 60;
 
-    let scoreDisplay = '6.5';
-    if (accuracy >= 90) scoreDisplay = '8.5';
-    else if (accuracy >= 80) scoreDisplay = '8.0';
-    else if (accuracy >= 70) scoreDisplay = '7.0';
-    else if (accuracy >= 60) scoreDisplay = '6.5';
-    else scoreDisplay = '5.5';
+    const isSat = this.activeTest.exam === 'SAT';
+    const scoreDisplay = isSat ? this.satScaledFromRaw(correct, total) : this.ieltsBandFromRaw(correct, total);
 
     document.getElementById('resExamBadge').textContent = `${this.activeTest.exam} ${this.activeTest.section.toUpperCase()}`;
     document.getElementById('resTitle').textContent = this.activeTest.title;
     document.getElementById('resScoreBig').textContent = scoreDisplay;
-    document.getElementById('resScoreSub').textContent = 'Score';
+    document.getElementById('resScoreSub').textContent = isSat ? 'Estimated section score (200–800)' : 'Estimated band';
     document.getElementById('resCorrectCount').textContent = `${correct} / ${total}`;
     document.getElementById('resAccuracy').textContent = `${accuracy}%`;
     document.getElementById('resTimeSpent').textContent = `${m}m ${s}s`;
 
-    document.getElementById('resBreakdownList').innerHTML = breakdown.map(item => `
+    const correctLabel = (q) => {
+      const first = String(q.answer || '').split('|')[0];
+      const opt = (q.options || []).find(o => this.optionKey(o) === first);
+      return opt || first;
+    };
+
+    let html = breakdown.map(item => `
       <div class="breakdown-item ${item.isRight ? 'correct' : 'incorrect'}">
-        <p style="font-weight: 700; margin-bottom: 4px;">Question ${item.idx}: ${item.q.prompt}</p>
+        <p style="font-weight: 700; margin-bottom: 4px;">Question ${item.idx}: ${this.esc(item.q.prompt)}</p>
         <p style="font-size: 13px; color: ${item.isRight ? '#15803d' : '#b91c1c'}">
-          Your Answer: <strong>${item.userAns}</strong> | Correct: <strong>${item.q.answer}</strong>
+          Your Answer: <strong>${this.esc(item.userAns)}</strong> | Correct: <strong>${this.esc(correctLabel(item.q))}</strong>
         </p>
-        <p style="font-size: 12px; color: #64748b; margin-top: 4px;">Explanation: ${item.q.explanation}</p>
-      </div>
-    `).join('');
+        ${item.q.explanation ? `<p style="font-size: 12px; color: #64748b; margin-top: 4px;">Explanation: ${this.esc(item.q.explanation)}</p>` : ''}
+      </div>`).join('');
+
+    if (this.activeTest.section === 'Listening' && this.activeTest.transcript) {
+      html += `
+        <details class="pm-transcript" open>
+          <summary>Transcript</summary>
+          ${this.esc(this.activeTest.transcript).split('\n').map(l => `<p>${l}</p>`).join('')}
+        </details>`;
+    }
+    document.getElementById('resBreakdownList').innerHTML = html;
 
     document.getElementById('modalResult').classList.remove('hidden');
 

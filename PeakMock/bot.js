@@ -16,9 +16,9 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3-flash-preview';
 const SITE_URL = process.env.SITE_URL || 'http://localhost:3000';
 const ADMIN_TG_ID = Number(process.env.ADMIN_TELEGRAM_ID || 0);
 
-const DB_PATH = path.join(__dirname, 'data', 'db.json');
-const UPLOADS_DOCS_DIR = path.join(__dirname, 'uploads', 'docs');
-const UPLOADS_AUDIO_DIR = path.join(__dirname, 'uploads', 'audio');
+const { DB_PATH, UPLOADS_DIR } = require('./storage');
+const UPLOADS_DOCS_DIR = path.join(UPLOADS_DIR, 'docs');
+const UPLOADS_AUDIO_DIR = path.join(UPLOADS_DIR, 'audio');
 
 // Ensure upload folders exist
 [UPLOADS_DOCS_DIR, UPLOADS_AUDIO_DIR].forEach(dir => {
@@ -373,7 +373,7 @@ async function handleTelegramUpdate(update) {
     });
 
     try {
-      const tempPath = path.join(__dirname, 'uploads', `temp_${Date.now()}_${msg.document.file_name}`);
+      const tempPath = path.join(UPLOADS_DIR, `temp_${Date.now()}_${msg.document.file_name}`);
       await downloadTelegramFile(msg.document.file_id, tempPath);
 
       const createdTest = await processFileAndCreateTest(tempPath, msg.document.file_name, msg.document.mime_type, msg.caption);
@@ -414,7 +414,7 @@ async function handleTelegramUpdate(update) {
     });
 
     try {
-      const tempPath = path.join(__dirname, 'uploads', `temp_img_${Date.now()}.jpg`);
+      const tempPath = path.join(UPLOADS_DIR, `temp_img_${Date.now()}.jpg`);
       await downloadTelegramFile(largestPhoto.file_id, tempPath);
 
       const createdTest = await processFileAndCreateTest(tempPath, 'Writing_Task_1_Graphic.jpg', 'image/jpeg', msg.caption);
@@ -452,7 +452,7 @@ async function handleTelegramUpdate(update) {
     });
 
     try {
-      const tempPath = path.join(__dirname, 'uploads', `temp_audio_${Date.now()}.mp3`);
+      const tempPath = path.join(UPLOADS_DIR, `temp_audio_${Date.now()}.mp3`);
       await downloadTelegramFile(audioObj.file_id, tempPath);
 
       const createdTest = await processFileAndCreateTest(tempPath, audioObj.file_name || 'Listening_Audio.mp3', audioObj.mime_type || 'audio/mp3', msg.caption);

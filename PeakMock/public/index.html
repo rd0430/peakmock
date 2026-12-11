@@ -280,13 +280,26 @@
           </div>
           <button class="btn-admin-view-tests" onclick="app.toggleAdminListView()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
-            <span id="adminToggleListText">View All Tests in DB</span>
+            <span id="adminToggleListText">Barcha testlar</span>
           </button>
         </div>
 
         <!-- Admin Table of Existing Tests -->
         <div class="admin-table-wrap hidden" id="adminTableWrap">
-          <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 16px;">Active Tests Database</h3>
+          <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-bottom: 16px;">
+            <div>
+              <h3 style="font-size: 18px; font-weight: 700;">Testlar bazasi</h3>
+              <p id="admTableSummary" style="font-size:13px; color:#64748b;"></p>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <input type="search" id="admTableSearch" placeholder="Qidirish…" oninput="app.loadAdminTestsList()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px;">
+              <select id="admTableExam" onchange="app.loadAdminTestsList()" style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px;">
+                <option value="All">Hammasi</option><option value="IELTS">IELTS</option><option value="SAT">SAT</option>
+              </select>
+              <button type="button" class="btn-admin-view-tests" onclick="app.exportTestsJson()">⬇ JSON zaxira</button>
+              <label class="btn-admin-view-tests" style="cursor:pointer;">⬆ JSON import<input type="file" accept="application/json,.json" style="display:none" onchange="app.importTestsJson(this)"></label>
+            </div>
+          </div>
           <div class="admin-table-scroll">
             <table class="admin-tests-table">
               <thead>
@@ -294,9 +307,9 @@
                   <th>Exam</th>
                   <th>Section / Part</th>
                   <th>Title</th>
-                  <th>Questions</th>
+                  <th>Savollar</th>
                   <th>Duration</th>
-                  <th>Actions</th>
+                  <th>Amallar</th>
                 </tr>
               </thead>
               <tbody id="adminTestsTableBody">
@@ -417,78 +430,146 @@
 
           <!-- 2. MANUAL BUILDER FORM (Hidden by default or toggled) -->
           <form id="adminTestForm" class="hidden" onsubmit="app.submitNewTest(event)">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; flex-wrap:wrap;">
+              <h3 id="admFormModeLabel" style="font-size:18px; font-weight:800;">Yangi test</h3>
+              <button type="button" id="btnCancelEdit" class="btn-admin-view-tests hidden" onclick="app.resetAdminForm()">✕ Tahrirni bekor qilish</button>
+            </div>
+
             <div class="admin-form-grid">
               <div class="form-group">
-                <label>Exam Type <span class="required">*</span></label>
+                <label>Imtihon <span class="required">*</span></label>
                 <select id="admExam" onchange="app.onAdminExamChange()" required>
                   <option value="IELTS">IELTS</option>
                   <option value="SAT">Digital SAT</option>
                 </select>
               </div>
-
               <div class="form-group">
-                <label>Section <span class="required">*</span></label>
-                <select id="admSection" required>
-                  <option value="Reading">Reading</option>
-                  <option value="Listening">Listening</option>
-                  <option value="Writing">Writing</option>
-                  <option value="Speaking">Speaking</option>
-                </select>
+                <label>Bo‘lim <span class="required">*</span></label>
+                <select id="admSection" onchange="app.onAdminSectionChange()" required></select>
               </div>
-
               <div class="form-group">
-                <label>Part / Module / Paper # <span class="required">*</span></label>
-                <input type="text" id="admPart" placeholder="e.g. Passage 1, Section 2, Paper #5" required value="Passage 1">
+                <label>Qism (Passage 1, Section 2, Task 1, Module 1…) <span class="required">*</span></label>
+                <input type="text" id="admPart" required value="Passage 1">
               </div>
-
               <div class="form-group">
-                <label>Duration (Minutes) <span class="required">*</span></label>
+                <label>Vaqt (daqiqa) <span class="required">*</span></label>
                 <input type="number" id="admDuration" min="1" max="180" value="20" required>
               </div>
-
               <div class="form-group full-width">
-                <label>Test Title <span class="required">*</span></label>
-                <input type="text" id="admTitle" placeholder="e.g. The Architecture of Roman Aqueducts" required>
+                <label>Sarlavha <span class="required">*</span></label>
+                <input type="text" id="admTitle" placeholder="Masalan: The History of Glass" required>
+              </div>
+              <div class="form-group">
+                <label>Mavzu / kategoriya</label>
+                <input type="text" id="admCategory" placeholder="Science, History…">
+              </div>
+              <div class="form-group">
+                <label>Qiyinlik</label>
+                <select id="admDifficulty">
+                  <option>Easy</option><option selected>Medium</option><option>Hard</option><option>Standard</option>
+                </select>
+              </div>
+              <div class="form-group full-width">
+                <label>Ko‘rsatma (talabaga)</label>
+                <input type="text" id="admInstructions" placeholder="Masalan: Write NO MORE THAN TWO WORDS for each answer.">
               </div>
 
-              <div class="form-group full-width">
-                <label>Reading Passage / Essay Prompt / Listening Transcript</label>
-                <textarea id="admPassage" rows="6" placeholder="Paste full passage text or transcript here..."></textarea>
+              <!-- Wikipedia (open source) -->
+              <div class="form-group full-width" id="admWikiGroup">
+                <label>Ochiq manbadan matn olish (Wikipedia, CC BY-SA)</label>
+                <div style="display:flex; gap:8px;">
+                  <input type="text" id="admWikiQuery" placeholder="Maqola nomi yoki havola, masalan: Samarkand yoki https://en.wikipedia.org/wiki/Silk_Road" style="flex:1;">
+                  <button type="button" id="btnWikiFetch" class="btn-add-q" onclick="app.fetchWikipediaPassage()">Wikipedia’dan olish</button>
+                </div>
+                <small style="color:#64748b;">Matn va manba maydonlari avtomatik to‘ldiriladi. Keyin matnni IELTS uzunligiga moslab tahrirlang.</small>
+              </div>
+
+              <div class="form-group full-width" id="admPassageGroup">
+                <label>O‘qish matni (passage)</label>
+                <textarea id="admPassage" rows="10" placeholder="Matnni shu yerga joylang. Paragraflar orasida bo‘sh qator qoldiring."></textarea>
+              </div>
+
+              <div class="form-group full-width hidden" id="admListeningGroup">
+                <label>Listening audio</label>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <input type="file" accept="audio/*" onchange="app.uploadAdminMedia(this, 'admAudioUrl')">
+                  <span id="admAudioUrlStatus" style="font-size:13px; color:#0d9488;"></span>
+                </div>
+                <input type="text" id="admAudioUrl" placeholder="yoki MP3 havolasi (bo‘sh qolsa, skript brauzer ovozida o‘qiladi)" style="margin-top:8px;">
+                <label style="margin-top:12px;">Skript / transcript (har qator: SPEAKER: matn)</label>
+                <textarea id="admTranscript" rows="8" placeholder="MAN: Good morning...&#10;WOMAN: Hi, I'd like to..."></textarea>
+              </div>
+
+              <div class="form-group full-width hidden" id="admPromptGroup">
+                <label>Topshiriq matni (Writing / Speaking)</label>
+                <textarea id="admPrompt" rows="8" placeholder="The chart below shows... / Some people believe..."></textarea>
+                <label style="margin-top:12px;">Minimal so‘z soni</label>
+                <input type="number" id="admMinWords" placeholder="150 yoki 250">
+              </div>
+
+              <div class="form-group full-width" id="admImageGroup">
+                <label>Rasm / grafik (ixtiyoriy)</label>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                  <input type="file" accept="image/*" onchange="app.uploadAdminMedia(this, 'admImageUrl')">
+                  <span id="admImageUrlStatus" style="font-size:13px; color:#0d9488;"></span>
+                </div>
+                <input type="text" id="admImageUrl" placeholder="yoki rasm havolasi" style="margin-top:8px;">
+              </div>
+
+              <div class="form-group">
+                <label>Manba nomi</label>
+                <input type="text" id="admSourceName" placeholder="Wikipedia — Silk Road">
+              </div>
+              <div class="form-group">
+                <label>Manba havolasi</label>
+                <input type="url" id="admSourceUrl" placeholder="https://…">
+              </div>
+              <div class="form-group">
+                <label>Litsenziya</label>
+                <input type="text" id="admSourceLicense" placeholder="CC BY-SA 4.0 / Public domain">
+              </div>
+              <div class="form-group">
+                <label>SAT paper raqami (ixtiyoriy)</label>
+                <input type="number" id="admPaperNumber" placeholder="105">
               </div>
             </div>
 
-            <!-- QUESTION BUILDER SECTION -->
-            <div class="question-builder-container">
+            <!-- QUESTION BUILDER -->
+            <div class="question-builder-container" id="admQuestionsSection">
               <div class="qb-header">
                 <div>
-                  <h3 class="qb-title">Question Configuration</h3>
-                  <p class="qb-subtitle">Choose the question format and enter answer keys and detailed explanations.</p>
+                  <h3 class="qb-title">Savollar <span id="admQuestionsCount" style="font-size:13px; color:#64748b; font-weight:600;"></span></h3>
+                  <p class="qb-subtitle">Bittalab qo‘shing yoki pastdagi “Tez qo‘shish” orqali hammasini birdan joylang.</p>
                 </div>
                 <div class="qb-add-control">
                   <select id="admQuestionTypeSelect">
-                    <option value="mcq">Multiple Choice (MCQ: A, B, C, D)</option>
-                    <option value="tfng">True / False / Not Given (TFNG)</option>
-                    <option value="ynng">Yes / No / Not Given (YNNG)</option>
-                    <option value="gap_fill">Gap Fill / Short Answer</option>
-                    <option value="matching">Matching Headings / Features</option>
+                    <option value="mcq">Multiple Choice (A, B, C, D)</option>
+                    <option value="tfng">True / False / Not Given</option>
+                    <option value="ynng">Yes / No / Not Given</option>
+                    <option value="gap">Gap fill / Short answer</option>
+                    <option value="matching">Matching (A–E)</option>
+                    <option value="spr">SAT grid-in (raqamli javob)</option>
                   </select>
-                  <button type="button" class="btn-add-q" onclick="app.addAdminQuestion()">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                    Add Question
-                  </button>
+                  <button type="button" class="btn-add-q" onclick="app.addAdminQuestion()">+ Add Question</button>
                 </div>
               </div>
 
-              <!-- List of added questions -->
-              <div class="qb-questions-list" id="admQuestionsList">
-                <!-- Dynamically added question items -->
-              </div>
+              <details class="pm-quick-add" open>
+                <summary>⚡ Tez qo‘shish — savollarni matn ko‘rinishida joylang (AI shart emas)</summary>
+                <textarea id="admQuickText" rows="9" placeholder="1. What is the main idea of paragraph B?&#10;A) The cost of printing&#10;B) The spread of printing&#10;C) Paper making&#10;D) Book design&#10;Answer: B&#10;Explanation: Paragraph B describes...&#10;&#10;2. The first press in Mexico opened in 1539.&#10;Answer: TRUE&#10;&#10;3. Bi Sheng made his type from baked ______.&#10;Answer: clay"></textarea>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:8px;">
+                  <small style="color:#64748b;">Savollar orasida bo‘sh qator. Variantlar A) … ko‘rinishida. “Answer:” qatori majburiy. TRUE/FALSE/NOT GIVEN va YES/NO avtomatik aniqlanadi. Bir nechta to‘g‘ri javob: <code>two|2</code></small>
+                  <button type="button" class="btn-add-q" onclick="app.applyQuickQuestions()">Savollarga aylantirish</button>
+                </div>
+              </details>
+
+              <div class="qb-questions-list" id="admQuestionsList"></div>
             </div>
 
             <div class="admin-submit-row">
               <button type="submit" class="btn-save-test">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                Publish Test to Database
+                <span id="btnSaveTestLabel">Bazaga saqlash</span>
               </button>
             </div>
           </form>

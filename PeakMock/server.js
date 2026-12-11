@@ -7,7 +7,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const { GoogleGenAI, Type } = require('@google/genai');
-const { SEED_TESTS } = require('./data/seed');
+const { SEED_TESTS: LEGACY_SEED } = require('./data/seed');
+const OPEN_CONTENT = require('./data/open-content');
+const SEED_TESTS = [...OPEN_CONTENT, ...LEGACY_SEED];
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -48,22 +50,22 @@ function rateLimit(windowMs, maxHits) {
 }
 
 // Ensure directories exist
-const DATA_DIR = path.join(__dirname, 'data');
-const UPLOADS_AUDIO_DIR = path.join(__dirname, 'uploads', 'audio');
-const UPLOADS_DOCS_DIR = path.join(__dirname, 'uploads', 'docs');
-[DATA_DIR, UPLOADS_AUDIO_DIR, UPLOADS_DOCS_DIR].forEach((dir) => {
+const { DB_PATH, UPLOADS_DIR, BUNDLED_UPLOADS_DIR } = require('./storage');
+const UPLOADS_AUDIO_DIR = path.join(UPLOADS_DIR, 'audio');
+const UPLOADS_DOCS_DIR = path.join(UPLOADS_DIR, 'docs');
+[UPLOADS_AUDIO_DIR, UPLOADS_DOCS_DIR].forEach((dir) => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 });
 
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(UPLOADS_DIR));
+// Files shipped with the project stay reachable when UPLOADS_DIR is a Volume
+app.use('/uploads', express.static(BUNDLED_UPLOADS_DIR));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Atomic JSON Datastore
-const DB_PATH = path.join(DATA_DIR, 'db.json');
-
 function loadDB() {
   if (!fs.existsSync(DB_PATH)) {
-    const initial = { users: [], tests: SEED_TESTS, history: [] };
+    const initial = { users: [], tests: SEED_TESTS.map((t) => ({ ...t })), history: [], deletedSeedIds: [] };
     fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), 'utf-8');
     return initial;
   }
@@ -71,12 +73,28 @@ function loadDB() {
     const raw = fs.readFileSync(DB_PATH, 'utf-8');
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed.users)) parsed.users = [];
-    if (!Array.isArray(parsed.tests) || parsed.tests.length === 0) parsed.tests = SEED_TESTS;
+    if (!Array.isArray(parsed.tests)) parsed.tests = [];
     if (!Array.isArray(parsed.history)) parsed.history = [];
+    if (!Array.isArray(parsed.deletedSeedIds)) parsed.deletedSeedIds = [];
     return parsed;
   } catch (err) {
     console.error('DB read error, reinitializing:', err);
-    return { users: [], tests: SEED_TESTS, history: [] };
+    return { users: [], tests: SEED_TESTS.map((t) => ({ ...t })), history: [], deletedSeedIds: [] };
+  }
+}
+
+// Adds built-in materials that are missing from the database (for example after
+// an update ships new content). Tests the admin deleted are not brought back,
+// and tests the admin edited are left as they are.
+function mergeSeedContent() {
+  const db = loadDB();
+  const existing = new Set(db.tests.map((t) => t.id));
+  const deleted = new Set(db.deletedSeedIds);
+  const missing = SEED_TESTS.filter((t) => !existing.has(t.id) && !deleted.has(t.id));
+  if (missing.length) {
+    db.tests.push(...missing.map((t) => ({ ...t })));
+    saveDB(db);
+    console.log(`Seed content: added ${missing.length} built-in tests.`);
   }
 }
 
@@ -86,7 +104,7 @@ function saveDB(db) {
   fs.renameSync(tmpPath, DB_PATH);
 }
 
-loadDB();
+mergeSeedContent();
 
 function getGeminiClient(customKey) {
   const apiKey = customKey || process.env.GEMINI_API_KEY;
@@ -528,31 +546,86 @@ app.get('/api/admin/tests', authenticate, requireAdmin, (req, res) => {
   res.json({ tests: db.tests });
 });
 
+const SEED_IDS = new Set(SEED_TESTS.map((t) => t.id));
+const QUESTION_TYPES = ['mcq', 'tfng', 'ynng', 'gap', 'gap_fill', 'matching', 'spr'];
+
+function cleanQuestion(q, idx) {
+  const type = QUESTION_TYPES.includes(String(q.type || '').toLowerCase()) ? String(q.type).toLowerCase() : 'mcq';
+  let options = Array.isArray(q.options) ? q.options.map((o) => String(o).trim()).filter(Boolean) : [];
+  if (type === 'tfng' && options.length === 0) options = ['TRUE', 'FALSE', 'NOT GIVEN'];
+  if (type === 'ynng' && options.length === 0) options = ['YES', 'NO', 'NOT GIVEN'];
+  if (type === 'gap' || type === 'gap_fill' || type === 'spr') options = [];
+  return {
+    id: String(q.id || `q${idx + 1}`),
+    type: type === 'gap_fill' ? 'gap' : type,
+    category: q.category ? String(q.category) : undefined,
+    passage: q.passage ? String(q.passage) : '',
+    prompt: String(q.prompt || '').trim(),
+    options,
+    answer: String(q.answer == null ? '' : q.answer).trim(),
+    explanation: String(q.explanation || '').trim()
+  };
+}
+
+// Builds a clean test object from admin input. Unknown fields are dropped.
+function buildTestFromInput(body, base = {}) {
+  const pick = (k, d) => (body[k] !== undefined ? body[k] : base[k] !== undefined ? base[k] : d);
+  const exam = String(pick('exam', 'IELTS')).toUpperCase() === 'SAT' ? 'SAT' : 'IELTS';
+  const section = String(pick('section', exam === 'SAT' ? 'Math' : 'Reading'));
+  const questions = Array.isArray(body.questions) ? body.questions : base.questions || [];
+  const src = pick('source', null);
+  return {
+    ...base,
+    exam,
+    section,
+    part: String(pick('part', 'Section 1')),
+    title: String(pick('title', '')).trim(),
+    category: pick('category', ''),
+    difficulty: pick('difficulty', 'Medium'),
+    badge: pick('badge', exam === 'SAT' ? 'Non-Adaptive' : ''),
+    paperNumber: pick('paperNumber', undefined) ? Number(pick('paperNumber')) : undefined,
+    durationMinutes: Number(pick('durationMinutes', 20)) || 20,
+    passage: String(pick('passage', '') || ''),
+    transcript: String(pick('transcript', '') || ''),
+    instructions: String(pick('instructions', '') || ''),
+    prompt: String(pick('prompt', '') || ''),
+    minWords: Number(pick('minWords', 0)) || undefined,
+    audioUrl: String(pick('audioUrl', '') || ''),
+    imageUrl: String(pick('imageUrl', '') || ''),
+    useTts: Boolean(pick('useTts', false)),
+    source: src && (src.name || src.url) ? { name: String(src.name || ''), url: String(src.url || ''), license: String(src.license || '') } : undefined,
+    questions: questions.map(cleanQuestion).filter((q) => q.prompt)
+  };
+}
+
 app.post('/api/admin/tests', authenticate, requireAdmin, (req, res) => {
-  const { exam, section, part, title, durationMinutes, passage, transcript, questions, difficulty, badge, paperNumber } = req.body;
+  const { exam, section, title } = req.body;
   if (!exam || !section || !title) {
     return res.status(400).json({ error: 'Imtihon turi, bo‘lim va sarlavha kiritilishi shart.' });
   }
   const db = loadDB();
-  const newTest = {
-    id: `${exam.toLowerCase()}-${section.toLowerCase().slice(0, 3)}-${Date.now()}`,
-    exam,
-    section,
-    part: part || 'Section 1',
-    title: title.trim(),
-    durationMinutes: Number(durationMinutes) || 20,
-    passage: passage || '',
-    transcript: transcript || '',
-    difficulty: difficulty || 'Standard',
-    badge: badge || 'Adaptive',
-    paperNumber: paperNumber || 1,
-    questions: Array.isArray(questions) ? questions : [],
+  const newTest = buildTestFromInput(req.body, {
+    id: `${String(exam).toLowerCase()}-${String(section).toLowerCase().replace(/[^a-z]/g, '').slice(0, 3)}-${Date.now()}`,
     createdBy: req.user.email,
     createdAt: new Date().toISOString()
-  };
+  });
   db.tests.unshift(newTest);
   saveDB(db);
   res.json({ success: true, test: newTest });
+});
+
+app.put('/api/admin/tests/:id', authenticate, requireAdmin, (req, res) => {
+  const db = loadDB();
+  const idx = db.tests.findIndex((t) => t.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Test topilmadi.' });
+  const updated = buildTestFromInput(req.body, db.tests[idx]);
+  if (!updated.title) return res.status(400).json({ error: 'Sarlavha bo‘sh bo‘lmasin.' });
+  updated.id = db.tests[idx].id;
+  updated.updatedAt = new Date().toISOString();
+  updated.updatedBy = req.user.email;
+  db.tests[idx] = updated;
+  saveDB(db);
+  res.json({ success: true, test: updated });
 });
 
 app.delete('/api/admin/tests/:id', authenticate, requireAdmin, (req, res) => {
@@ -562,8 +635,107 @@ app.delete('/api/admin/tests/:id', authenticate, requireAdmin, (req, res) => {
   if (db.tests.length === before) {
     return res.status(404).json({ error: 'Test topilmadi.' });
   }
+  if (SEED_IDS.has(req.params.id) && !db.deletedSeedIds.includes(req.params.id)) {
+    db.deletedSeedIds.push(req.params.id);
+  }
   saveDB(db);
   res.json({ success: true });
+});
+
+// Download every test as one JSON file (backup, or to move content between servers).
+app.get('/api/admin/export', authenticate, requireAdmin, (req, res) => {
+  const db = loadDB();
+  res.setHeader('Content-Disposition', `attachment; filename="peakmock-tests-${new Date().toISOString().slice(0, 10)}.json"`);
+  res.json({ exportedAt: new Date().toISOString(), tests: db.tests });
+});
+
+// Import a JSON file of tests. Tests with an existing id are replaced, new ones are added.
+app.post('/api/admin/import-json', authenticate, requireAdmin, (req, res) => {
+  const incoming = Array.isArray(req.body) ? req.body : Array.isArray(req.body.tests) ? req.body.tests : req.body.test ? [req.body.test] : null;
+  if (!incoming || incoming.length === 0) {
+    return res.status(400).json({ error: 'JSON ichida "tests" massivi topilmadi.' });
+  }
+  const db = loadDB();
+  let added = 0;
+  let replaced = 0;
+  const errors = [];
+  incoming.forEach((raw, i) => {
+    if (!raw || !raw.title || !raw.exam || !raw.section) {
+      errors.push(`#${i + 1}: exam, section va title majburiy`);
+      return;
+    }
+    const id = raw.id ? String(raw.id) : `${String(raw.exam).toLowerCase()}-import-${Date.now()}-${i}`;
+    const test = buildTestFromInput(raw, { id, createdBy: req.user.email, createdAt: raw.createdAt || new Date().toISOString() });
+    test.id = id;
+    const idx = db.tests.findIndex((t) => t.id === id);
+    if (idx >= 0) {
+      db.tests[idx] = test;
+      replaced++;
+    } else {
+      db.tests.unshift(test);
+      added++;
+    }
+  });
+  saveDB(db);
+  res.json({ success: true, added, replaced, errors });
+});
+
+// Fetch the plain text of a Wikipedia article (an open CC BY-SA source) so the
+// admin can use it as a reading passage. Accepts a title or a full article URL.
+app.get('/api/admin/wiki', authenticate, requireAdmin, async (req, res) => {
+  try {
+    let input = String(req.query.q || '').trim();
+    if (!input) return res.status(400).json({ error: 'Maqola nomi yoki havolasini kiriting.' });
+    let lang = 'en';
+    const m = input.match(/^https?:\/\/([a-z-]+)\.(?:m\.)?wikipedia\.org\/wiki\/([^?#]+)/i);
+    if (m) {
+      lang = m[1].toLowerCase();
+      input = decodeURIComponent(m[2]);
+    }
+    const title = input.replace(/ /g, '_');
+    const api = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=plain&redirects=1&format=json&titles=${encodeURIComponent(title)}`;
+    const r = await fetch(api, { headers: { 'User-Agent': 'PeakMock/1.0 (educational test builder)' } });
+    if (!r.ok) return res.status(502).json({ error: `Wikipedia javob bermadi (${r.status}).` });
+    const data = await r.json();
+    const page = Object.values((data.query && data.query.pages) || {})[0];
+    if (!page || page.missing !== undefined || !page.extract) {
+      return res.status(404).json({ error: 'Bunday maqola topilmadi.' });
+    }
+    const cutAt = page.extract.search(/\n(See also|References|Notes|External links|Further reading|Bibliography)\n/);
+    const text = (cutAt > 0 ? page.extract.slice(0, cutAt) : page.extract).replace(/\n{3,}/g, '\n\n').trim();
+    res.json({
+      title: page.title,
+      text,
+      wordCount: text.split(/\s+/).length,
+      source: {
+        name: `Wikipedia — ${page.title}`,
+        url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
+        license: 'CC BY-SA 4.0'
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Wikipedia’dan olishda xatolik: ' + err.message });
+  }
+});
+
+// Upload an audio file (listening) or an image (writing task 1) and get its URL.
+const mediaUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = file.mimetype.startsWith('audio/') ? UPLOADS_AUDIO_DIR : path.join(UPLOADS_DIR, 'images');
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => cb(null, `${Date.now()}_${file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_')}`)
+  }),
+  limits: { fileSize: 60 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => cb(null, /^(audio|image)\//.test(file.mimetype))
+});
+
+app.post('/api/admin/upload-media', authenticate, requireAdmin, mediaUpload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Faqat audio yoki rasm fayl yuklash mumkin.' });
+  const folder = req.file.mimetype.startsWith('audio/') ? 'audio' : 'images';
+  res.json({ success: true, url: `/uploads/${folder}/${req.file.filename}` });
 });
 
 app.post(
