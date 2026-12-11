@@ -1423,10 +1423,57 @@ body.mode-sat .account-btn {
   padding: 24px;
 }
 
+.cd-question-block + .cd-question-block {
+  margin-top: 16px;
+}
+
+.cd-question-block.flagged {
+  border-color: #f59e0b;
+}
+
+.cd-q-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cd-q-num {
+  min-width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-teal-light);
+  color: var(--brand-teal-dark);
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .cd-q-prompt {
+  flex: 1;
+  min-width: 0;
   font-size: 15px;
   font-weight: 700;
-  margin-bottom: 16px;
+  line-height: 28px;
+}
+
+.cd-q-flag {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+  color: #94a3b8;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+
+.cd-question-block.flagged .cd-q-flag {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #f59e0b;
 }
 
 .cd-option-list {
@@ -1463,46 +1510,10 @@ body.mode-sat .account-btn {
   padding: 0 24px;
 }
 
-.cd-nav-numbers {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-}
-
-.cd-num-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-light);
-  font-size: 13px;
+.cd-progress {
+  font-size: 14px;
   font-weight: 700;
-  flex-shrink: 0;
-}
-
-.cd-num-btn.active {
-  border-color: var(--brand-teal);
-  color: var(--brand-teal);
-  box-shadow: 0 0 0 1px var(--brand-teal);
-}
-
-.cd-num-btn.answered {
-  background: #e2e8f0;
-}
-
-.cd-num-btn.flagged {
-  background: #fef3c7;
-  color: #b45309;
-}
-
-.cd-btn-nav {
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  color: #334155;
 }
 
 .cd-btn-finish {
@@ -1878,9 +1889,23 @@ body.mode-sat .account-btn {
     display: block;
   }
   .cd-workspace {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+  .cd-divider {
+    display: none;
+  }
+  .cd-passage-pane, .cd-questions-pane {
+    width: 100% !important;
+    padding: 20px 16px;
+  }
+  .cd-questions-pane {
+    min-height: 0;
+  }
+  .cd-question-block {
+    padding: 16px;
   }
   .cd-passage-pane {
+    flex: 0 1 auto !important;
     max-height: 40vh;
     border-right: none;
     border-bottom: 2px solid var(--border-light);

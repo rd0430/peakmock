@@ -1015,7 +1015,7 @@ const app = {
 
   setTextAnswer(qId, value) {
     this.userAnswers[qId] = value;
-    if (this.activeTestType === 'IELTS') this.renderCdNavNumbers();
+    if (this.activeTestType === 'IELTS') this.renderCdProgress();
   },
 
   onAdminSectionChange(keepValues) {
@@ -1360,12 +1360,15 @@ const app = {
     document.getElementById('viewIeltsHome').classList.add('hidden');
     document.getElementById('viewTestRunnerIelts').classList.remove('hidden');
 
-    this.renderCdQuestion();
-    this.renderCdNavNumbers();
+    this.renderCdQuestions();
+    this.renderCdProgress();
+    document.getElementById('cdQuestionsPane').scrollTop = 0;
+    document.getElementById('cdPassagePane').scrollTop = 0;
     this.startTimer();
   },
 
-  renderCdQuestion() {
+  // All questions of the material are shown together, one under another.
+  renderCdQuestions() {
     const container = document.getElementById('cdQuestionsInner');
     const questions = this.activeTest.questions || [];
     if (questions.length === 0) {
@@ -1392,93 +1395,64 @@ const app = {
       return;
     }
 
-    const q = questions[this.activeQuestionIdx];
-    const userVal = this.userAnswers[q.id];
-    let answerHtml;
-    if (this.isTextAnswerType(q)) {
-      answerHtml = `
-        <input type="text" class="pm-gap-input" value="${this.esc(userVal || '')}" placeholder="Type your answer"
-          oninput="app.setTextAnswer('${q.id}', this.value)" autocomplete="off">`;
-    } else {
-      answerHtml = `<div class="cd-option-list">
-        ${(q.options || []).map((opt, i) => {
-          const isSelected = userVal === this.optionKey(opt);
-          return `<div class="cd-option-item ${isSelected ? 'selected' : ''}" onclick="app.selectCdAnswer('${q.id}', ${i})"><span>${this.esc(opt)}</span></div>`;
-        }).join('')}
-      </div>`;
-    }
-
-    container.innerHTML = `
-      <div class="cd-question-block">
-        ${q.passage ? `<div class="sat-q-passage">${this.esc(q.passage).replace(/\n/g, '<br>')}</div>` : ''}
-        <h4 class="cd-q-prompt">${this.esc(q.prompt)}</h4>
-        ${answerHtml}
-      </div>`;
-
-    const isFlagged = this.flaggedQuestions.has(q.id);
-    const flagBtn = document.querySelectorAll('.cd-tool-btn')[0];
-    if (flagBtn) flagBtn.classList.toggle('active', isFlagged);
-  },
-
-  // Called with the option index; stores the option key ("A" or "TRUE").
-
-  selectCdAnswer(qId, optIdx) {
-    const q = (this.activeTest.questions || []).find(x => x.id === qId);
-    this.userAnswers[qId] = q && typeof optIdx === 'number' ? this.optionKey(q.options[optIdx]) : optIdx;
-    this.renderCdQuestion();
-    this.renderCdNavNumbers();
-  },
-
-  toggleReviewFlag() {
-    const q = this.activeTest.questions[this.activeQuestionIdx];
-    if (!q) return;
-    if (this.flaggedQuestions.has(q.id)) {
-      this.flaggedQuestions.delete(q.id);
-    } else {
-      this.flaggedQuestions.add(q.id);
-    }
-    this.renderCdQuestion();
-    this.renderCdNavNumbers();
-  },
-
-  renderCdNavNumbers() {
-    const nav = document.getElementById('cdNavNumbers');
-    const questions = this.activeTest.questions || [];
-
-    nav.innerHTML = questions.map((q, idx) => {
-      const isCurrent = idx === this.activeQuestionIdx;
-      const isAnswered = Boolean(this.userAnswers[q.id]);
+    container.innerHTML = questions.map((q, idx) => {
+      const userVal = this.userAnswers[q.id];
+      let answerHtml;
+      if (this.isTextAnswerType(q)) {
+        answerHtml = `
+          <input type="text" class="pm-gap-input" value="${this.esc(userVal || '')}" placeholder="Type your answer"
+            aria-label="Answer to question ${idx + 1}" oninput="app.setTextAnswer('${q.id}', this.value)" autocomplete="off">`;
+      } else {
+        answerHtml = `<div class="cd-option-list">
+          ${(q.options || []).map((opt, i) => {
+            const isSelected = userVal === this.optionKey(opt);
+            return `<div class="cd-option-item ${isSelected ? 'selected' : ''}" onclick="app.selectCdAnswer('${q.id}', ${i}, this)"><span>${this.esc(opt)}</span></div>`;
+          }).join('')}
+        </div>`;
+      }
+      // A text shared by several questions in a row is shown once
+      const showPassage = q.passage && (idx === 0 || questions[idx - 1].passage !== q.passage);
       const isFlagged = this.flaggedQuestions.has(q.id);
-
-      let classes = ['cd-num-btn'];
-      if (isCurrent) classes.push('active');
-      if (isAnswered) classes.push('answered');
-      if (isFlagged) classes.push('flagged');
-
-      return `<button class="${classes.join(' ')}" onclick="app.jumpToQuestion(${idx})">${idx + 1}</button>`;
+      // Prompts often start with their own number ("1. ..."), already shown in the badge
+      const prompt = String(q.prompt || '').replace(new RegExp(`^\\s*${idx + 1}[.)]\\s+`), '');
+      return `
+        <div class="cd-question-block ${isFlagged ? 'flagged' : ''}">
+          ${showPassage ? `<div class="sat-q-passage">${this.esc(q.passage).replace(/\n/g, '<br>')}</div>` : ''}
+          <div class="cd-q-head">
+            <span class="cd-q-num">${idx + 1}</span>
+            <h4 class="cd-q-prompt">${this.esc(prompt)}</h4>
+            <button type="button" class="cd-q-flag" title="Mark for review" aria-label="Mark question ${idx + 1} for review"
+              aria-pressed="${isFlagged}" onclick="app.toggleReviewFlag('${q.id}', this)">⚑</button>
+          </div>
+          ${answerHtml}
+        </div>`;
     }).join('');
   },
 
-  jumpToQuestion(idx) {
-    this.activeQuestionIdx = idx;
-    this.renderCdQuestion();
-    this.renderCdNavNumbers();
+  // Called with the option index; stores the option key ("A" or "TRUE").
+  // Only the clicked question changes, so scroll position and typed text stay.
+  selectCdAnswer(qId, optIdx, optionEl) {
+    const q = (this.activeTest.questions || []).find(x => x.id === qId);
+    if (!q) return;
+    this.userAnswers[qId] = this.optionKey(q.options[optIdx]);
+    optionEl.parentElement.querySelectorAll('.cd-option-item').forEach(el => {
+      el.classList.toggle('selected', el === optionEl);
+    });
+    this.renderCdProgress();
   },
 
-  prevQuestion() {
-    if (this.activeQuestionIdx > 0) {
-      this.activeQuestionIdx--;
-      this.renderCdQuestion();
-      this.renderCdNavNumbers();
-    }
+  toggleReviewFlag(qId, btnEl) {
+    const isFlagged = !this.flaggedQuestions.has(qId);
+    if (isFlagged) this.flaggedQuestions.add(qId);
+    else this.flaggedQuestions.delete(qId);
+    btnEl.setAttribute('aria-pressed', String(isFlagged));
+    btnEl.closest('.cd-question-block').classList.toggle('flagged', isFlagged);
   },
 
-  nextQuestion() {
-    if (this.activeQuestionIdx < (this.activeTest.questions.length - 1)) {
-      this.activeQuestionIdx++;
-      this.renderCdQuestion();
-      this.renderCdNavNumbers();
-    }
+  renderCdProgress() {
+    const questions = this.activeTest.questions || [];
+    const answered = questions.filter(q => String(this.userAnswers[q.id] || '').trim()).length;
+    document.getElementById('cdProgress').textContent = questions.length ? `Answered ${answered} / ${questions.length}` : '';
   },
 
   startTimer() {
