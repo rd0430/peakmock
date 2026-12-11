@@ -47,10 +47,11 @@ function checkAnswers(test, answers) {
   return { correct: results.filter((r) => r.correct).length, total: results.length, results };
 }
 
-// Copy of a test that is safe to send to students
+// Copy of a test that is safe to send to students: no answers and no admin email
 function publicTest(test) {
+  const { createdBy, updatedBy, ...visible } = test;
   return {
-    ...test,
+    ...visible,
     questions: (test.questions || []).map(({ answer, explanation, ...rest }) => rest)
   };
 }
